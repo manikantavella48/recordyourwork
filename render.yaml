@@ -31,3 +31,11 @@ services:
         value: "false"
       - key: DEFAULT_TIMEZONE
         value: Asia/Kolkata
+      - key: APP_PUBLIC_URL
+        value: https://recordyourwork.onrender.com
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM_EMAIL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false

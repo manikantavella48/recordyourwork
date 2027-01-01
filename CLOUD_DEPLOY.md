@@ -53,3 +53,18 @@ Because Spring Boot serves the `web/` frontend directly on the same domain (`app
 
 > **Note on Render Free Sleep Behavior:** Render's free web service spins down after 15 minutes of inactivity and wakes up automatically in ~45–60 seconds on your next visit. Your TiDB Cloud data stays permanently persisted across restarts.
 > Every `git push origin main` automatically triggers GitHub CI tests and redeploys your Render app.
+
+---
+
+## Step 4 (Optional): Enable Real Password Reset Emails for Free
+
+Render's free web services block outbound SMTP ports (`25`, `465`, `587`), so **RecordYourWork** sends password-reset emails over **HTTPS port 443** using **Brevo** (free 300 emails/day, works with single-sender Gmail without a custom domain) or **Resend** (free 3,000 emails/month):
+
+1. Sign up free (no credit card) at [https://www.brevo.com](https://www.brevo.com) -> **SMTP & API -> API Keys -> Generate a new API key**.
+2. Verify your sender email in Brevo (**Senders, Domains & Dedicated IPs -> Senders**).
+3. In your Render Web Service -> **Environment**, add:
+   - `BREVO_API_KEY`: `<your-brevo-api-key>`
+   - `MAIL_FROM_EMAIL`: `<your-verified-sender-email>`
+   - `APP_PUBLIC_URL`: `https://<your-app>.onrender.com`
+   *(Alternatively, set `RESEND_API_KEY` instead of `BREVO_API_KEY` for Resend.)*
+

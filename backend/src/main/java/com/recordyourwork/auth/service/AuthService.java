@@ -51,6 +51,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final RateLimitService rateLimitService;
+    private final EmailService emailService;
 
     private final long refreshExpirationMs;
     private final boolean requireEmailVerification;
@@ -66,6 +67,7 @@ public class AuthService {
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             RateLimitService rateLimitService,
+            EmailService emailService,
             @Value("${app.jwt.refresh-expiration-ms:604800000}") long refreshExpirationMs,
             @Value("${app.auth.require-email-verification:false}") boolean requireEmailVerification,
             @Value("${app.auth.require-terms-acceptance:false}") boolean requireTermsAcceptance,
@@ -79,6 +81,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.rateLimitService = rateLimitService;
+        this.emailService = emailService;
         this.refreshExpirationMs = refreshExpirationMs;
         this.requireEmailVerification = requireEmailVerification;
         this.requireTermsAcceptance = requireTermsAcceptance;
@@ -242,14 +245,31 @@ public class AuthService {
                 (clientIp == null ? "unknown" : clientIp) + ":" + canonicalEmail);
 
         String devResetToken = null;
+        boolean emailSent = false;
         User user = userRepository.findByEmailIgnoreCase(canonicalEmail).orElse(null);
         if (user != null && "ACTIVE".equalsIgnoreCase(user.getStatus())) {
             String rawToken = createAuthToken(user.getUserId(), TOKEN_TYPE_RESET_PASSWORD, 3_600L);
             logAudit(user.getUserId(), "PASSWORD_RESET_REQUESTED", "USER",
                     String.valueOf(user.getUserId()), "Password reset token created");
+            if (emailService.isConfigured()) {
+                emailSent = emailService.sendPasswordResetEmail(user.getEmail(), user.getFullName(), rawToken);
+                if (!emailSent) {
+                    logAudit(user.getUserId(), "PASSWORD_RESET_EMAIL_FAILED", "USER",
+                            String.valueOf(user.getUserId()), "Email provider failed to send password reset email");
+                }
+            }
             if (exposeDevTokens) {
                 devResetToken = rawToken;
             }
+        }
+
+        String responseMessage;
+        if (!exposeDevTokens && !emailService.isConfigured()) {
+            responseMessage = "Email delivery is not configured yet on the server. Add BREVO_API_KEY (+ MAIL_FROM_EMAIL) or RESEND_API_KEY in Render Environment Settings.";
+        } else if (emailService.isConfigured() && user != null && !emailSent && !exposeDevTokens) {
+            responseMessage = "Reset token was created, but email delivery failed. Please verify your mail provider settings and sender address.";
+        } else {
+            responseMessage = "If an account exists for that email, a password reset link and token have been sent.";
         }
 
         return new AuthResponse(
@@ -258,7 +278,7 @@ public class AuthService {
                 0,
                 null,
                 null,
-                "If an account exists for that email, password reset instructions have been issued.",
+                responseMessage,
                 devResetToken
         );
     }

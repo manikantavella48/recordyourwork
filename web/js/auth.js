@@ -25,6 +25,21 @@ export function initLoginPage() {
 
   const forgotBtn = document.getElementById("forgotPasswordLink");
   const forgotPanel = document.getElementById("forgotPasswordPanel");
+  const resetForm = document.getElementById("resetForm");
+  const urlResetToken = new URLSearchParams(window.location.search).get("resetToken");
+
+  if (urlResetToken && forgotPanel && resetForm) {
+    forgotPanel.classList.remove("hidden");
+    resetForm.classList.remove("hidden");
+    const resetTokenInput = document.getElementById("resetToken");
+    if (resetTokenInput) resetTokenInput.value = urlResetToken;
+    if (successBanner) {
+      successBanner.textContent = "Password reset token detected. Enter your new password below.";
+      successBanner.classList.remove("hidden");
+    }
+    document.getElementById("resetNewPassword")?.focus();
+  }
+
   if (forgotBtn && forgotPanel) {
     forgotBtn.addEventListener("click", (e) => {
       e.preventDefault();
@@ -37,29 +52,55 @@ export function initLoginPage() {
     forgotForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (apiUrlInput) setApiBaseUrl(apiUrlInput.value);
+      if (errorBanner) errorBanner.classList.add("hidden");
+      if (successBanner) successBanner.classList.add("hidden");
       const email = document.getElementById("forgotEmail").value.trim();
+      const submitBtn = forgotForm.querySelector('button[type="submit"]');
+      const originalText = submitBtn?.textContent;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Sending...";
+      }
       try {
         const res = await apiRequest("/api/auth/forgot-password", {
           method: "POST",
           skipAuth: true,
           body: { email }
         });
-        if (successBanner) {
-          const tokenNote = res.devToken ? ` Dev Reset Token: ${res.devToken}` : "";
-          successBanner.textContent = `${res.message}${tokenNote}`;
-          successBanner.classList.remove("hidden");
+        if (res.devToken) {
+          const resetTokenInput = document.getElementById("resetToken");
+          if (resetTokenInput) resetTokenInput.value = res.devToken;
+          if (successBanner) {
+            successBanner.textContent = `${res.message} Dev Reset Token: ${res.devToken}`;
+            successBanner.classList.remove("hidden");
+          }
+          resetForm?.classList.remove("hidden");
+        } else if (res.message && (res.message.includes("not configured") || res.message.includes("failed"))) {
+          if (errorBanner) {
+            errorBanner.textContent = res.message;
+            errorBanner.classList.remove("hidden");
+          }
+        } else {
+          if (successBanner) {
+            successBanner.textContent = res.message;
+            successBanner.classList.remove("hidden");
+          }
+          resetForm?.classList.remove("hidden");
         }
-        document.getElementById("resetForm")?.classList.remove("hidden");
       } catch (err) {
         if (errorBanner) {
           errorBanner.textContent = err.message;
           errorBanner.classList.remove("hidden");
         }
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = originalText;
+        }
       }
     });
   }
 
-  const resetForm = document.getElementById("resetForm");
   if (resetForm) {
     resetForm.addEventListener("submit", async (e) => {
       e.preventDefault();

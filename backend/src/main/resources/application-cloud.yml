@@ -31,3 +31,9 @@ app:
     expose-dev-tokens: ${AUTH_EXPOSE_DEV_TOKENS:false}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:https://*.onrender.com,http://localhost:3000,http://localhost:1420,tauri://localhost,http://tauri.localhost}
+  mail:
+    brevo-api-key: ${BREVO_API_KEY:}
+    resend-api-key: ${RESEND_API_KEY:}
+    from-email: ${MAIL_FROM_EMAIL:}
+    from-name: ${MAIL_FROM_NAME:RecordYourWork}
+    public-url: ${APP_PUBLIC_URL:https://recordyourwork.onrender.com}
