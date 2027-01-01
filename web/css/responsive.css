@@ -13,7 +13,8 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .dashboard-grid {
+  .dashboard-grid,
+  .reports-charts-grid {
     grid-template-columns: 1fr;
   }
 

@@ -36,11 +36,11 @@
         <section class="card" style="margin-bottom:18px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
             <div>
-              <h1 id="reportHeading" style="margin:0;font-size:1.35rem;">Productivity Report</h1>
-              <p id="repComparisonBox" style="margin:4px 0 0;color:var(--color-muted);font-size:0.88rem;"></p>
+              <h1 id="reportHeading" style="margin:0;font-size:1.38rem;">Productivity Report</h1>
+              <p id="repComparisonBox" style="margin:6px 0 0;color:var(--color-muted);font-size:0.88rem;"></p>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              <select id="reportPeriod" class="calendar-picker-input">
+              <select id="reportPeriod" class="calendar-picker-input" aria-label="Report period">
                 <option value="DAILY">Daily</option>
                 <option value="WEEKLY">Weekly</option>
                 <option value="MONTHLY" selected>Monthly</option>
@@ -48,30 +48,40 @@
                 <option value="HALF_YEARLY">Half-Yearly</option>
                 <option value="YEARLY">Yearly</option>
               </select>
-              <input id="reportAnchorDate" type="date" class="calendar-picker-input" />
+              <input id="reportAnchorDate" type="date" class="calendar-picker-input" aria-label="Report date" />
               <button id="loadReportBtn" type="button" class="btn btn-primary btn-sm">Generate</button>
-              <button type="button" class="btn btn-secondary btn-sm" data-export-format="pdf">Export PDF</button>
-              <button type="button" class="btn btn-secondary btn-sm" data-export-format="excel">Export Excel</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-export-format="csv">Export CSV</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-export-format="pdf">PDF + Charts</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-export-format="excel">Excel + Charts</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-export-format="csv">CSV Summary</button>
             </div>
           </div>
-          <div id="repStatusBreakdown" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;"></div>
+          <div id="repStatusBreakdown" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;"></div>
+          <div id="repStatusBar" class="report-status-bar" aria-label="Task status distribution bar"></div>
         </section>
 
         <section class="stats-grid">
           <div class="stat-card"><div class="stat-label">Planned Hours</div><div id="repPlannedHours" class="stat-value">0h</div></div>
-          <div class="stat-card"><div class="stat-label">Completed Hours</div><div id="repCompletedHours" class="stat-value" style="color:var(--color-success);">0h</div></div>
+          <div class="stat-card"><div class="stat-label">Completed Hours</div><div id="repCompletedHours" class="stat-value">0h</div></div>
           <div class="stat-card"><div class="stat-label">Actual Productive</div><div id="repProductiveHours" class="stat-value">0h</div></div>
           <div class="stat-card"><div class="stat-label">Completion Rate</div><div id="repCompletionPct" class="stat-value">0%</div></div>
         </section>
 
-        <section class="dashboard-grid">
+        <section class="reports-charts-grid">
           <div class="card">
-            <h2 style="margin-top:0;font-size:1.1rem;">Category Time Allocation</h2>
+            <div class="report-card-head">
+              <h2 style="margin:0;font-size:1.1rem;">Category Time Allocation</h2>
+              <span class="badge badge-info">Pie Chart</span>
+            </div>
             <div id="categoryChartBox"></div>
           </div>
           <div class="card">
-            <h2 style="margin-top:0;font-size:1.1rem;">Productivity Trend</h2>
+            <div class="report-card-head">
+              <h2 style="margin:0;font-size:1.1rem;">Productivity Trend</h2>
+              <div class="report-legend">
+                <span><i class="legend-dot planned"></i>Planned</span>
+                <span><i class="legend-dot productive"></i>Productive</span>
+              </div>
+            </div>
             <div id="trendChartBox"></div>
           </div>
         </section>
