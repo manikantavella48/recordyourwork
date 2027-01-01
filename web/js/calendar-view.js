@@ -69,18 +69,18 @@ export async function initCalendarPage() {
 
       gridEl.innerHTML = data.days
         .map(
-          (d) => `
+          (d, idx) => `
         <a href="/pages/daily-planner.html?date=${encodeURIComponent(d.date)}"
-           class="card"
-           style="padding:12px;text-decoration:none;color:var(--color-text);opacity:${d.inCurrentMonth || viewType === "WEEK" ? "1" : "0.55"};border:${d.today ? "2px solid var(--color-primary)" : "1px solid var(--color-border)"};">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+           class="calendar-day-card ${d.today ? "is-today" : ""} ${d.totalActivities > 0 ? "has-events" : ""} ${!(d.inCurrentMonth || viewType === "WEEK") ? "outside-month" : ""}"
+           data-cal-tone="${idx % 6}">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
             <strong style="font-size:0.9rem;">${escapeHtml(d.dayOfWeek)} ${escapeHtml(d.date.slice(8))}</strong>
             ${d.today ? `<span class="badge badge-info">Today</span>` : ""}
           </div>
           <div style="font-size:0.8rem;color:var(--color-muted);">
             ${d.totalActivities} activities
           </div>
-          <div style="font-size:0.78rem;margin-top:4px;color:${d.completedCount > 0 ? "var(--color-success)" : "var(--color-muted)"};">
+          <div style="font-size:0.78rem;margin-top:4px;color:${d.completedCount > 0 ? "var(--color-success)" : "var(--color-muted)"};font-weight:${d.completedCount > 0 ? "600" : "500"};">
             ${d.completedCount} completed · ${Math.round(d.completionPercentage)}%
           </div>
         </a>`

@@ -73,26 +73,27 @@
             <div class="stat-label">Planned Today</div>
             <div id="statTotalPlanned" class="stat-value">0</div>
           </div>
-          <div class="stat-card" style="border-top-color:var(--color-success);">
+          <div class="stat-card">
             <div class="stat-label">Completed</div>
-            <div id="statCompleted" class="stat-value" style="color:var(--color-success);">0</div>
+            <div id="statCompleted" class="stat-value">0</div>
           </div>
-          <div class="stat-card" style="border-top-color:var(--color-warning);">
+          <div class="stat-card">
             <div class="stat-label">Pending / Active</div>
-            <div id="statPending" class="stat-value" style="color:var(--color-warning);">0</div>
+            <div id="statPending" class="stat-value">0</div>
           </div>
-          <div class="stat-card" style="border-top-color:#0EA5E9;">
+          <div class="stat-card">
             <div class="stat-label">Scheduled Hours</div>
-            <div id="statPlannedHours" class="stat-value" style="color:#0EA5E9;">0.0h</div>
+            <div id="statPlannedHours" class="stat-value">0.0h</div>
           </div>
         </section>
 
         <section class="card day-strip-card" aria-label="24-Hour Day Overview">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
             <strong style="font-size:0.95rem;">Today's 24-Hour Energy Strip</strong>
-            <div style="display:flex;gap:10px;font-size:0.75rem;color:var(--color-muted);">
+            <div style="display:flex;gap:10px;font-size:0.75rem;color:var(--color-muted);flex-wrap:wrap;">
               <span><strong style="color:var(--color-success);">Green</strong> Completed</span>
               <span><strong style="color:var(--color-primary);">Blue</strong> Planned</span>
+              <span><strong style="color:#E11D48;">Red</strong> Inactive</span>
               <span><strong>Outline</strong> Current Hour</span>
             </div>
           </div>

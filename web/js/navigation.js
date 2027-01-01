@@ -115,7 +115,7 @@ export async function initAppShell(activeNavId) {
 
     sidebar.innerHTML = `
       <div class="brand">
-        <img src="/assets/icons/logo.svg" alt="RecordYourWork logo" decoding="async" />
+        <img src="/assets/icons/brand-photo.jpg" alt="RecordYourWork logo" decoding="async" />
         <span>RecordYourWork</span>
       </div>
       <ul class="nav-list" role="navigation" aria-label="Main Navigation">

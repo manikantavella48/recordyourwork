@@ -1,9 +1,10 @@
-const CACHE_NAME = "ryw-static-v10";
+const CACHE_NAME = "ryw-static-v11";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
   "/manifest.json",
   "/assets/icons/logo.svg",
+  "/assets/icons/brand-photo.jpg",
   "/pages/login.html",
   "/pages/register.html",
   "/pages/dashboard.html",

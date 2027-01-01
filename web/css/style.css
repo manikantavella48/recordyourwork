@@ -160,10 +160,14 @@ a:hover {
 }
 
 .brand img {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.32);
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  object-fit: cover;
+  object-position: 28% 16%;
+  border: 2px solid rgba(59, 130, 246, 0.35);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28);
+  flex-shrink: 0;
 }
 
 .nav-list {
@@ -336,38 +340,61 @@ a:hover {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 36px;
-  border-radius: 6px;
+  height: 38px;
+  border-radius: 9px;
   font-size: 0.72rem;
   font-weight: 600;
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  color: var(--color-muted);
+  background: linear-gradient(145deg, rgba(254, 226, 226, 0.72) 0%, rgba(254, 205, 211, 0.54) 100%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(248, 113, 113, 0.36);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05), var(--bevel-top);
+  color: #9F1239;
   text-decoration: none;
-  transition: transform 0.12s ease, border-color 0.12s ease;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+[data-theme="DARK"] .day-strip-cell {
+  background: linear-gradient(145deg, rgba(239, 68, 68, 0.22) 0%, rgba(225, 29, 72, 0.14) 100%);
+  border-color: rgba(248, 113, 113, 0.34);
+  color: #FDA4AF;
 }
 
 .day-strip-cell:hover {
   transform: translateY(-2px);
-  border-color: var(--color-link);
+  border-color: #6366F1;
+  box-shadow: var(--shadow-sm);
   text-decoration: none;
 }
 
 .day-strip-cell.planned {
-  background: var(--color-secondary);
-  color: var(--color-on-secondary);
-  border-color: #93C5FD;
+  background: linear-gradient(145deg, rgba(219, 234, 254, 0.78) 0%, rgba(224, 231, 255, 0.65) 100%);
+  color: #1E40AF;
+  border-color: rgba(99, 102, 241, 0.42);
+}
+
+[data-theme="DARK"] .day-strip-cell.planned {
+  background: linear-gradient(145deg, rgba(37, 99, 235, 0.35) 0%, rgba(99, 102, 241, 0.30) 100%);
+  color: #DBEAFE;
+  border-color: rgba(96, 165, 250, 0.45);
 }
 
 .day-strip-cell.completed {
-  background: var(--color-success-bg);
-  color: var(--color-success);
-  border-color: #86EFAC;
+  background: linear-gradient(145deg, rgba(209, 250, 229, 0.78) 0%, rgba(204, 251, 241, 0.65) 100%);
+  color: #065F46;
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+[data-theme="DARK"] .day-strip-cell.completed {
+  background: linear-gradient(145deg, rgba(16, 185, 129, 0.28) 0%, rgba(20, 184, 166, 0.22) 100%);
+  color: #A7F3D0;
+  border-color: rgba(52, 211, 153, 0.45);
 }
 
 .day-strip-cell.current {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid #4F46E5;
   outline-offset: 1px;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.16), var(--shadow-sm);
   font-weight: 700;
 }
 

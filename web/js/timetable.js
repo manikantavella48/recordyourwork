@@ -212,7 +212,7 @@ function renderTimetableGrid(slots, activities, selectedDate, onRefresh) {
           : matching.map((act) => renderActivityCard(act, slotStart, slotEnd)).join("");
 
       return `
-        <div id="hour-${slot.hourOfDay}" class="hour-row ${slot.currentHour ? "current-hour" : ""}" data-hour="${slot.hourOfDay}">
+        <div id="hour-${slot.hourOfDay}" class="hour-row ${matching.length > 0 ? "has-activity" : "is-inactive"} ${slot.currentHour ? "current-hour" : ""}" data-hour="${slot.hourOfDay}" data-hour-tone="${slot.hourOfDay % 6}">
           <div class="hour-label">
             <span>${escapeHtml(slot.label)}</span>
             ${slot.currentHour ? `<span class="badge badge-info" style="align-self:flex-start;"><span class="live-dot"></span>Now</span>` : ""}
