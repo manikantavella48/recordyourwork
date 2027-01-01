@@ -37,7 +37,8 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   overflow: hidden;
-  background: var(--color-surface);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-md);
 }
 
 .hour-row {
@@ -45,6 +46,11 @@
   grid-template-columns: 112px 1fr;
   border-bottom: 1px solid var(--color-border);
   min-height: 68px;
+  transition: background 0.16s ease;
+}
+
+.hour-row:hover {
+  background: rgba(59, 130, 246, 0.03);
 }
 
 .hour-row:last-child {
@@ -52,8 +58,8 @@
 }
 
 .hour-row.current-hour {
-  background: rgba(36, 89, 166, 0.06);
-  box-shadow: inset 4px 0 0 var(--color-primary);
+  background: linear-gradient(90deg, rgba(37, 99, 235, 0.10) 0%, rgba(99, 102, 241, 0.04) 100%);
+  box-shadow: inset 4px 0 0 #4F46E5;
 }
 
 .hour-label {
@@ -94,41 +100,42 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px;
-  border-radius: var(--radius-sm);
+  border-radius: 12px;
   border: 1px solid var(--color-border);
-  border-left: 5px solid var(--color-primary);
-  background: var(--color-bg);
-  transition: transform 0.14s ease, box-shadow 0.14s ease;
+  border-left: 5px solid #4F46E5;
+  background: var(--surface-soft);
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
 
 .activity-chip:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-sm);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
 }
 
 .chip-progress-bar {
   width: 100%;
   max-width: 240px;
-  height: 6px;
+  height: 7px;
   border-radius: 999px;
   background: var(--color-border);
   overflow: hidden;
-  margin-top: 4px;
+  margin-top: 5px;
 }
 
 .chip-progress-fill {
   height: 100%;
-  background: var(--color-primary);
+  background: var(--gradient-primary);
   border-radius: 999px;
   transition: width 0.25s ease;
 }
 
 .chip-progress-fill.done {
-  background: var(--color-success);
+  background: var(--gradient-success);
 }
 
 .activity-chip.spanning {
-  background: var(--color-secondary);
+  background: var(--gradient-secondary);
 }
 
 .activity-chip-main {
