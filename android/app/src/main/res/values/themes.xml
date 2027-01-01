@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.RecordYourWork" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/ryw_primary</item>
+        <item name="colorSecondary">@color/ryw_secondary</item>
+        <item name="android:windowBackground">@color/ryw_background</item>
+        <item name="android:textColor">@color/ryw_text</item>
+    </style>
+</resources>

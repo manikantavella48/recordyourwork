@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Planner — RecordYourWork</title>
+  <script src="/js/theme-boot.js"></script>
+  <link rel="preload" href="/css/style.css" as="style" />
+  <link rel="modulepreload" href="/js/navigation.js" />
+  <link rel="modulepreload" href="/js/router.js" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/planner.css" />
+  <link rel="stylesheet" href="/css/calendar.css" />
+  <link rel="stylesheet" href="/css/activity.css" />
+  <link rel="stylesheet" href="/css/responsive.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="appSidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="mobile-menu-btn" type="button" aria-label="Toggle Menu">Menu</button>
+          <strong>Daily Timetable</strong>
+        </div>
+        <div class="topbar-right">
+          <span id="liveClockBadge" class="live-clock"></span>
+          <span id="syncStatusPill" class="badge badge-info">Sync</span>
+        </div>
+      </header>
+
+      <main class="content-container">
+        <div id="offlineNotice" class="alert alert-warning hidden">
+          Offline mode active: timetable rendered from IndexedDB cache. Edits are queued for sync.
+        </div>
+
+        <div id="syncConflictPanel" class="conflict-panel hidden"></div>
+
+        <section class="card" style="margin-bottom:18px;">
+          <div class="planner-toolbar">
+            <div class="planner-date-title">
+              <h1 id="selectedDateHeading">Loading date...</h1>
+              <span id="selectedDateIso" class="badge badge-info"></span>
+              <span id="dayTypeBadge" class="badge"></span>
+            </div>
+
+            <div class="date-nav-group">
+              <button id="prevDayBtn" type="button" class="btn btn-ghost btn-sm">&larr; Previous</button>
+              <button id="todayBtn" type="button" class="btn btn-secondary btn-sm">Today</button>
+              <button id="nextDayBtn" type="button" class="btn btn-ghost btn-sm">Next &rarr;</button>
+              <input id="datePickerInput" type="date" class="calendar-picker-input" aria-label="Select date" />
+              <a id="addActivityTopBtn" class="btn btn-primary btn-sm" href="/pages/add-activity.html">+ Add Activity</a>
+            </div>
+          </div>
+
+          <form id="searchForm" class="planner-search-bar" style="margin-bottom:10px;">
+            <input id="searchQuery" type="search" class="form-control" placeholder="Search activities by title, description, or remarks..." />
+            <input id="searchFrom" type="date" class="calendar-picker-input" aria-label="From date" />
+            <input id="searchTo" type="date" class="calendar-picker-input" aria-label="To date" />
+            <button type="submit" class="btn btn-secondary btn-sm">Search</button>
+            <button id="clearSearchBtn" type="button" class="btn btn-ghost btn-sm">Clear</button>
+          </form>
+
+          <details style="margin-bottom:8px;">
+            <summary style="cursor:pointer;font-size:0.875rem;font-weight:600;color:var(--color-link);">Daily Goal &amp; Day Notes</summary>
+            <form id="planNotesForm" style="margin-top:10px;">
+              <div class="form-group">
+                <label for="dailyGoalInput">Daily Goal</label>
+                <input id="dailyGoalInput" type="text" class="form-control" placeholder="Main target for this date..." />
+              </div>
+              <div class="form-group">
+                <label for="dayNotesInput">Day Notes</label>
+                <textarea id="dayNotesInput" class="form-control" rows="2" placeholder="Reflections or summary for this date..."></textarea>
+              </div>
+              <button type="submit" class="btn btn-secondary btn-sm">Save Day Goal &amp; Notes</button>
+              <span id="planNotesSavedMsg" style="margin-left:8px;font-size:0.82rem;color:var(--color-success);"></span>
+            </form>
+          </details>
+
+          <details>
+            <summary style="cursor:pointer;font-size:0.875rem;font-weight:600;color:var(--color-link);">Copy This Day's Plan to Another Date</summary>
+            <form id="copyPlanForm" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;">
+              <label for="copyTargetDate" style="font-size:0.875rem;">Target Date:</label>
+              <input id="copyTargetDate" type="date" class="calendar-picker-input" required />
+              <button type="submit" class="btn btn-primary btn-sm">Copy Activities</button>
+            </form>
+            <div id="copyPlanAlert" class="alert hidden" style="margin-top:10px;"></div>
+          </details>
+        </section>
+
+        <section id="searchResultsSection" class="card hidden" style="margin-bottom:18px;">
+          <h2 style="margin-top:0;font-size:1.1rem;">Search Results</h2>
+          <div id="searchResultsList"></div>
+        </section>
+
+        <section class="card" style="margin-bottom:16px;padding:14px 18px;" aria-label="24-Hour Quick Jump">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;color:var(--color-muted);margin-bottom:6px;">
+            <strong>24-Hour Quick Jump</strong>
+            <span>Click any hour block to jump</span>
+          </div>
+          <div id="plannerDayStrip" class="day-strip"></div>
+        </section>
+
+        <section id="timetableGrid" class="timetable-grid" aria-label="24-Hour Timetable"></section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initDailyPlannerPage } from "/js/timetable.js";
+    initDailyPlannerPage();
+  </script>
+</body>
+</html>

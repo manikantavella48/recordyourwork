@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ryw_primary">#2459A6</color>
+    <color name="ryw_secondary">#EAF1F8</color>
+    <color name="ryw_background">#F7F9FC</color>
+    <color name="ryw_surface">#FFFFFF</color>
+    <color name="ryw_text">#263445</color>
+    <color name="ryw_muted">#5C6F84</color>
+    <color name="ryw_success">#16A34A</color>
+    <color name="ryw_warning">#F59E0B</color>
+    <color name="ryw_danger">#DC2626</color>
+</resources>

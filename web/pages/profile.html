@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Profile — RecordYourWork</title>
+  <script src="/js/theme-boot.js"></script>
+  <link rel="preload" href="/css/style.css" as="style" />
+  <link rel="modulepreload" href="/js/navigation.js" />
+  <link rel="modulepreload" href="/js/router.js" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/responsive.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="appSidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="mobile-menu-btn" type="button" aria-label="Toggle Menu">Menu</button>
+          <strong>My Profile</strong>
+        </div>
+        <div class="topbar-right">
+          <span id="syncStatusPill" class="badge badge-info">Sync</span>
+        </div>
+      </header>
+
+      <main class="content-container">
+        <div class="card" style="max-width:640px;margin:0 auto;">
+          <h1 style="margin-top:0;">Profile Information</h1>
+          <div id="profileMeta" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;"></div>
+          <div id="profileAlert" class="alert hidden"></div>
+
+          <form id="profileForm">
+            <div class="form-group">
+              <label for="fullName">Full Name</label>
+              <input id="fullName" name="fullName" type="text" class="form-control" maxlength="120" required />
+              <span class="field-error" data-error-for="fullName"></span>
+            </div>
+            <div class="form-group">
+              <label for="emailDisplay">Email Address</label>
+              <input id="emailDisplay" type="email" class="form-control" disabled />
+            </div>
+            <button type="submit" class="btn btn-primary">Save Profile</button>
+          </form>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initProfilePage } from "/js/auth.js";
+    initProfilePage();
+  </script>
+</body>
+</html>

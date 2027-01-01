@@ -1,0 +1,33 @@
+# Cloud Production Profile (Render Free Web Service + TiDB Cloud Starter / Managed MySQL 8)
+server:
+  port: ${PORT:${SERVER_PORT:8080}}
+  forward-headers-strategy: native
+  compression:
+    enabled: true
+    mime-types: text/html,text/xml,text/plain,text/css,text/javascript,application/javascript,application/json,image/svg+xml
+  tomcat:
+    threads:
+      max: 20
+      min-spare: 2
+
+spring:
+  jmx:
+    enabled: false
+  datasource:
+    url: ${DB_URL:jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:4000}/${DB_NAME:recordyourwork}?sslMode=${DB_SSL_MODE:REQUIRED}&enabledTLSProtocols=TLSv1.2,TLSv1.3&allowPublicKeyRetrieval=${DB_ALLOW_PUBLIC_KEY_RETRIEVAL:false}&serverTimezone=UTC&createDatabaseIfNotExist=${DB_CREATE_IF_NOT_EXISTS:true}}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:5}
+      minimum-idle: 1
+      max-lifetime: 240000
+      keepalive-time: 60000
+      connection-timeout: 20000
+
+app:
+  web:
+    static-dir: ${APP_STATIC_WEB_DIR:/app/web}
+  auth:
+    cookie-secure: ${AUTH_COOKIE_SECURE:true}
+    cookie-same-site: ${AUTH_COOKIE_SAMESITE:Lax}
+    expose-dev-tokens: ${AUTH_EXPOSE_DEV_TOKENS:false}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:https://*.onrender.com,http://localhost:3000,http://localhost:1420,tauri://localhost,http://tauri.localhost}

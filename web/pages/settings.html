@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Settings — RecordYourWork</title>
+  <script src="/js/theme-boot.js"></script>
+  <link rel="preload" href="/css/style.css" as="style" />
+  <link rel="modulepreload" href="/js/navigation.js" />
+  <link rel="modulepreload" href="/js/router.js" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/activity.css" />
+  <link rel="stylesheet" href="/css/responsive.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="appSidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="mobile-menu-btn" type="button" aria-label="Toggle Menu">Menu</button>
+          <strong>Settings &amp; Offline Sync</strong>
+        </div>
+        <div class="topbar-right">
+          <span id="syncStatusPill" class="badge badge-info">Sync</span>
+        </div>
+      </header>
+
+      <main class="content-container">
+        <div class="card" style="max-width:720px;margin:0 auto 20px;">
+          <h1 style="margin-top:0;">Workspace Preferences</h1>
+          <div id="settingsAlert" class="alert hidden"></div>
+
+          <form id="settingsForm">
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="timezone">Time Zone (IANA)</label>
+                <select id="timezone" class="form-control">
+                  <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
+                  <option value="UTC">UTC</option>
+                  <option value="America/New_York">America/New_York</option>
+                  <option value="America/Los_Angeles">America/Los_Angeles</option>
+                  <option value="Europe/London">Europe/London</option>
+                  <option value="Asia/Singapore">Asia/Singapore</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="theme">Theme</label>
+                <select id="theme" class="form-control">
+                  <option value="LIGHT">Light</option>
+                  <option value="DARK">Dark</option>
+                  <option value="SYSTEM">System</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="workingStart">Working Hours Start</label>
+                <input id="workingStart" type="time" class="form-control" value="09:00" />
+              </div>
+              <div class="form-group">
+                <label for="workingEnd">Working Hours End</label>
+                <input id="workingEnd" type="time" class="form-control" value="18:00" />
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="language">Language</label>
+                <select id="language" class="form-control">
+                  <option value="en">English</option>
+                </select>
+              </div>
+              <div class="form-group" style="justify-content:center;">
+                <label class="checkbox-label">
+                  <input id="notificationEnabled" type="checkbox" checked />
+                  <span>Enable hourly review reminders</span>
+                </label>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Save Settings</button>
+          </form>
+        </div>
+
+        <div class="card" style="max-width:720px;margin:0 auto;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap;">
+            <h2 style="margin:0;font-size:1.15rem;">Offline Sync &amp; Data Backup</h2>
+            <div style="display:flex;gap:8px;">
+              <button id="downloadBackupBtn" type="button" class="btn btn-ghost btn-sm">Download Backup (JSON)</button>
+              <button id="forceSyncBtn" type="button" class="btn btn-secondary btn-sm">Sync Now</button>
+            </div>
+          </div>
+          <div id="syncQueueInspector"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initSettingsPage } from "/js/auth.js";
+    initSettingsPage();
+  </script>
+</body>
+</html>

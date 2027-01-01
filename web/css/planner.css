@@ -1,0 +1,168 @@
+.planner-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.planner-date-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.planner-date-title h1 {
+  margin: 0;
+  font-size: 1.375rem;
+}
+
+.planner-search-bar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.planner-search-bar input {
+  flex: 1;
+  min-width: 200px;
+}
+
+.timetable-grid {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--color-surface);
+}
+
+.hour-row {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  border-bottom: 1px solid var(--color-border);
+  min-height: 68px;
+}
+
+.hour-row:last-child {
+  border-bottom: none;
+}
+
+.hour-row.current-hour {
+  background: rgba(36, 89, 166, 0.06);
+  box-shadow: inset 4px 0 0 var(--color-primary);
+}
+
+.hour-label {
+  padding: 12px 14px;
+  border-right: 1px solid var(--color-border);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+
+.hour-row.current-hour .hour-label {
+  color: var(--color-primary);
+}
+
+.hour-content {
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  justify-content: center;
+}
+
+.empty-slot-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.activity-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  border-left: 5px solid var(--color-primary);
+  background: var(--color-bg);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.activity-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.chip-progress-bar {
+  width: 100%;
+  max-width: 240px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-border);
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.chip-progress-fill {
+  height: 100%;
+  background: var(--color-primary);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.chip-progress-fill.done {
+  background: var(--color-success);
+}
+
+.activity-chip.spanning {
+  background: var(--color-secondary);
+}
+
+.activity-chip-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.activity-chip-title {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--color-text);
+}
+
+.activity-chip-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+.activity-chip-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.conflict-panel {
+  border: 1px solid #FCA5A5;
+  background: var(--color-danger-bg);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}

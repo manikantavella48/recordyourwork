@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Edit Activity — RecordYourWork</title>
+  <script src="/js/theme-boot.js"></script>
+  <link rel="preload" href="/css/style.css" as="style" />
+  <link rel="modulepreload" href="/js/navigation.js" />
+  <link rel="modulepreload" href="/js/router.js" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/activity.css" />
+  <link rel="stylesheet" href="/css/responsive.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="appSidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="mobile-menu-btn" type="button" aria-label="Toggle Menu">Menu</button>
+          <strong>Edit Activity</strong>
+        </div>
+        <div class="topbar-right">
+          <span id="syncStatusPill" class="badge badge-info">Sync</span>
+        </div>
+      </header>
+
+      <main class="content-container">
+        <div class="card" style="max-width:780px;margin:0 auto;">
+          <h1 style="margin-top:0;">Edit Activity</h1>
+          <div id="activityAlert" class="alert hidden" role="alert"></div>
+
+          <form id="activityForm" novalidate>
+            <div class="form-group">
+              <label for="title">Title *</label>
+              <input id="title" name="title" type="text" class="form-control" maxlength="200" required />
+              <span class="field-error" data-error-for="title"></span>
+            </div>
+
+            <div class="form-group">
+              <label for="description">Description</label>
+              <textarea id="description" name="description" class="form-control" rows="3"></textarea>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="activityDate">Date *</label>
+                <input id="activityDate" name="activityDate" type="date" class="form-control" required />
+                <span class="field-error" data-error-for="activityDate"></span>
+              </div>
+              <div class="form-group">
+                <label for="categoryId">Category</label>
+                <select id="categoryId" name="categoryId" class="form-control"></select>
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="startTime">Start Time *</label>
+                <input id="startTime" name="startTime" type="time" class="form-control" required />
+                <span class="field-error" data-error-for="startTime"></span>
+              </div>
+              <div class="form-group">
+                <label for="endTime">End Time *</label>
+                <input id="endTime" name="endTime" type="time" class="form-control" required />
+                <span class="field-error" data-error-for="endTime"></span>
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="priority">Priority</label>
+                <select id="priority" name="priority" class="form-control">
+                  <option value="HIGH">High</option>
+                  <option value="MEDIUM">Medium</option>
+                  <option value="LOW">Low</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="status">Status</label>
+                <select id="status" name="status" class="form-control">
+                  <option value="NOT_STARTED">Not Started</option>
+                  <option value="IN_PROGRESS">In Progress</option>
+                  <option value="PARTIALLY_COMPLETED">Partially Completed</option>
+                  <option value="COMPLETED">Completed</option>
+                  <option value="SKIPPED">Skipped</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="completionPercentage">Completion %</label>
+                <input id="completionPercentage" name="completionPercentage" type="number" min="0" max="100" class="form-control" />
+                <span class="field-error" data-error-for="completionPercentage"></span>
+              </div>
+              <div class="form-group">
+                <label for="remarks">Remarks</label>
+                <input id="remarks" name="remarks" type="text" class="form-control" />
+              </div>
+            </div>
+
+            <div style="display:flex;gap:10px;margin-top:12px;">
+              <button type="submit" class="btn btn-primary">Update Activity</button>
+              <a class="btn btn-ghost" href="/pages/daily-planner.html">Cancel</a>
+            </div>
+          </form>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initEditActivityPage } from "/js/activity.js";
+    initEditActivityPage();
+  </script>
+</body>
+</html>

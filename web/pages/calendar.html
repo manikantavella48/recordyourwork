@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calendar — RecordYourWork</title>
+  <script src="/js/theme-boot.js"></script>
+  <link rel="preload" href="/css/style.css" as="style" />
+  <link rel="modulepreload" href="/js/navigation.js" />
+  <link rel="modulepreload" href="/js/router.js" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/calendar.css" />
+  <link rel="stylesheet" href="/css/responsive.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="appSidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="mobile-menu-btn" type="button">Menu</button>
+          <strong>Calendar</strong>
+        </div>
+        <div class="topbar-right">
+          <span id="syncStatusPill" class="badge badge-info">Sync</span>
+        </div>
+      </header>
+
+      <main class="content-container">
+        <div id="calendarAlert" class="alert hidden"></div>
+        <section class="card" style="margin-bottom:18px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+            <h1 id="calendarTitle" style="margin:0;font-size:1.35rem;">Calendar</h1>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="viewWeekBtn" type="button" class="btn btn-ghost btn-sm">Weekly</button>
+              <button id="viewMonthBtn" type="button" class="btn btn-primary btn-sm">Monthly</button>
+              <button id="calPrevBtn" type="button" class="btn btn-ghost btn-sm">&larr; Prev</button>
+              <button id="calTodayBtn" type="button" class="btn btn-secondary btn-sm">Today</button>
+              <button id="calNextBtn" type="button" class="btn btn-ghost btn-sm">Next &rarr;</button>
+            </div>
+          </div>
+          <p style="margin:8px 0 0;font-size:0.875rem;color:var(--color-muted);">Click any day card to open its 24-hour timetable.</p>
+        </section>
+
+        <section id="calendarGrid" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;"></section>
+      </main>
+    </div>
+  </div>
+  <script type="module">
+    import { initCalendarPage } from "/js/calendar-view.js";
+    initCalendarPage();
+  </script>
+</body>
+</html>

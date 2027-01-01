@@ -1,0 +1,15 @@
+.git
+.env
+.env.*
+target/
+backend/target/
+android/
+desktop/
+web/tests/
+web/node_modules/
+web/server.mjs
+docs/
+*.log
+*.mv.db
+*.trace.db
+*.jar

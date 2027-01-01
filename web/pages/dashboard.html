@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — RecordYourWork</title>
+  <script src="/js/theme-boot.js"></script>
+  <link rel="preload" href="/css/style.css" as="style" />
+  <link rel="modulepreload" href="/js/navigation.js" />
+  <link rel="modulepreload" href="/js/router.js" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/dashboard.css" />
+  <link rel="stylesheet" href="/css/planner.css" />
+  <link rel="stylesheet" href="/css/calendar.css" />
+  <link rel="stylesheet" href="/css/responsive.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="appSidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="mobile-menu-btn" type="button" aria-label="Toggle Menu">Menu</button>
+          <strong>Dashboard</strong>
+        </div>
+        <div class="topbar-right">
+          <span id="liveClockBadge" class="live-clock"></span>
+          <span id="syncStatusPill" class="badge badge-info">Checking sync...</span>
+        </div>
+      </header>
+
+      <main class="content-container">
+        <div id="offlineNotice" class="alert alert-warning hidden">
+          Working offline using your cached local data. New changes will sync automatically when online.
+        </div>
+
+        <section class="hero-banner" aria-label="Daily Productivity Hero">
+          <div class="hero-banner-copy">
+            <h1 id="welcomeHeading">Welcome back</h1>
+            <p id="heroInspiration">Design your hours intentionally — track progress, stay focused, and build momentum.</p>
+          </div>
+          <div class="hero-banner-right">
+            <div class="hero-ring-wrap">
+              <svg class="progress-ring" viewBox="0 0 64 64" aria-hidden="true">
+                <circle class="progress-ring-bg" cx="32" cy="32" r="25" />
+                <circle id="heroProgressRing" class="progress-ring-fill" cx="32" cy="32" r="25" stroke-dasharray="157.08" stroke-dashoffset="157.08" />
+              </svg>
+              <div>
+                <div id="heroCompletionPct" style="font-size:1.25rem;font-weight:700;">0%</div>
+                <div style="font-size:0.75rem;opacity:0.9;">Daily Completion</div>
+              </div>
+            </div>
+            <div class="quick-actions">
+              <a class="btn hero-btn-light" href="/pages/add-activity.html">+ Quick Add Activity</a>
+              <a class="btn hero-btn-outline" href="/pages/daily-planner.html">Open 24h Timetable</a>
+            </div>
+          </div>
+        </section>
+
+        <section class="template-strip" aria-label="Quick Activity Templates">
+          <span style="font-size:0.82rem;font-weight:700;color:var(--color-muted);margin-right:4px;">Quick Launch:</span>
+          <a id="tplDeepWork" class="template-pill" href="/pages/add-activity.html?title=Deep%20Work&priority=HIGH">Deep Work (60m)</a>
+          <a id="tplStandup" class="template-pill" href="/pages/add-activity.html?title=Team%20Sync&priority=MEDIUM">Team Sync (30m)</a>
+          <a id="tplStudy" class="template-pill" href="/pages/add-activity.html?title=Study%20%26%20Research&priority=HIGH">Study Sprint (45m)</a>
+          <a id="tplReview" class="template-pill" href="/pages/add-activity.html?title=Daily%20Wrap-up%20%26%20Notes&priority=LOW">Wrap-up &amp; Notes (30m)</a>
+        </section>
+
+        <section class="stats-grid" aria-label="Today's Metrics">
+          <div class="stat-card">
+            <div class="stat-label">Planned Today</div>
+            <div id="statTotalPlanned" class="stat-value">0</div>
+          </div>
+          <div class="stat-card" style="border-top-color:var(--color-success);">
+            <div class="stat-label">Completed</div>
+            <div id="statCompleted" class="stat-value" style="color:var(--color-success);">0</div>
+          </div>
+          <div class="stat-card" style="border-top-color:var(--color-warning);">
+            <div class="stat-label">Pending / Active</div>
+            <div id="statPending" class="stat-value" style="color:var(--color-warning);">0</div>
+          </div>
+          <div class="stat-card" style="border-top-color:#0EA5E9;">
+            <div class="stat-label">Scheduled Hours</div>
+            <div id="statPlannedHours" class="stat-value" style="color:#0EA5E9;">0.0h</div>
+          </div>
+        </section>
+
+        <section class="card day-strip-card" aria-label="24-Hour Day Overview">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <strong style="font-size:0.95rem;">Today's 24-Hour Energy Strip</strong>
+            <div style="display:flex;gap:10px;font-size:0.75rem;color:var(--color-muted);">
+              <span><strong style="color:var(--color-success);">Green</strong> Completed</span>
+              <span><strong style="color:var(--color-primary);">Blue</strong> Planned</span>
+              <span><strong>Outline</strong> Current Hour</span>
+            </div>
+          </div>
+          <div id="dashboardDayStrip" class="day-strip"></div>
+        </section>
+
+        <section class="dashboard-grid">
+          <div class="card">
+            <h2 style="margin-top:0;font-size:1.125rem;"><span class="live-dot"></span>Current Hour</h2>
+            <div id="currentHourBox"></div>
+          </div>
+          <div class="card">
+            <h2 style="margin-top:0;font-size:1.125rem;">Upcoming Today</h2>
+            <div id="upcomingList"></div>
+          </div>
+          <div class="card focus-studio" aria-label="Focus Sprint Studio">
+            <h2 style="margin:0;font-size:1.125rem;">Focus Sprint Studio</h2>
+            <div class="focus-timer-ring">
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle cx="60" cy="60" r="52" fill="none" stroke="var(--color-secondary)" stroke-width="8" />
+                <circle id="focusRingCircle" cx="60" cy="60" r="52" fill="none" stroke="var(--color-primary)" stroke-width="8" stroke-linecap="round" stroke-dasharray="326.73" stroke-dashoffset="0" />
+              </svg>
+              <div id="focusTimerText" class="focus-timer-display">25:00</div>
+            </div>
+            <div class="focus-presets">
+              <button type="button" class="btn btn-ghost btn-sm" data-focus-mins="25">25m</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-focus-mins="45">45m</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-focus-mins="60">60m</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-focus-mins="15">15m Break</button>
+            </div>
+            <input id="focusTitleInput" type="text" class="form-control" placeholder="What are you focusing on?" value="Focused Work Sprint" />
+            <div class="quick-actions">
+              <button id="focusToggleBtn" type="button" class="btn btn-primary btn-sm">Start</button>
+              <button id="focusResetBtn" type="button" class="btn btn-ghost btn-sm">Reset</button>
+              <button id="focusLogBtn" type="button" class="btn btn-secondary btn-sm">Log Completed</button>
+            </div>
+            <div id="focusStatusMsg" style="font-size:0.78rem;color:var(--color-muted);min-height:1rem;"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initDashboardPage } from "/js/dashboard.js";
+    initDashboardPage();
+  </script>
+</body>
+</html>

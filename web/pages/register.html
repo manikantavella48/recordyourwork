@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create Account — RecordYourWork</title>
+  <script src="/js/theme-boot.js"></script>
+  <link rel="preload" href="/css/style.css" as="style" />
+  <link rel="preload" href="/css/auth.css" as="style" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/auth.css" />
+</head>
+<body>
+  <main class="auth-page">
+    <section class="auth-card" aria-labelledby="registerHeading">
+      <div class="auth-header">
+        <img src="/assets/icons/logo.svg" alt="RecordYourWork logo" decoding="async" />
+        <h1 id="registerHeading">Create Your Account</h1>
+        <p>Start organizing every hour of your day</p>
+      </div>
+
+      <div id="authErrorBanner" class="alert alert-error hidden" role="alert"></div>
+
+      <form id="registerForm" novalidate>
+        <div class="form-group">
+          <label for="fullName">Full Name</label>
+          <input id="fullName" name="fullName" type="text" class="form-control" maxlength="120" required />
+          <span class="field-error" data-error-for="fullName"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="email">Email Address</label>
+          <input id="email" name="email" type="email" class="form-control" autocomplete="email" required />
+          <span class="field-error" data-error-for="email"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password (8+ chars, upper, lower &amp; number)</label>
+          <input id="password" name="password" type="password" class="form-control" autocomplete="new-password" required />
+          <span class="field-error" data-error-for="password"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="confirmPassword">Confirm Password</label>
+          <input id="confirmPassword" name="confirmPassword" type="password" class="form-control" autocomplete="new-password" required />
+          <span class="field-error" data-error-for="confirmPassword"></span>
+        </div>
+
+        <div class="form-group">
+          <label class="checkbox-label">
+            <input id="acceptTerms" type="checkbox" checked />
+            <span>I agree to the terms of service and personal privacy policy</span>
+          </label>
+          <span class="field-error" data-error-for="acceptTerms"></span>
+        </div>
+
+        <details style="margin-bottom:14px;font-size:0.82rem;color:var(--color-muted);">
+          <summary style="cursor:pointer;">API Server Settings</summary>
+          <div class="form-group" style="margin-top:8px;">
+            <label for="apiBaseUrl">Backend URL</label>
+            <input id="apiBaseUrl" type="url" class="form-control" placeholder="http://localhost:8080" />
+          </div>
+        </details>
+
+        <button type="submit" class="btn btn-primary" style="width:100%;">Create Account</button>
+      </form>
+
+      <div class="auth-footer">
+        Already have an account? <a href="/pages/login.html">Sign in</a>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initRegisterPage } from "/js/auth.js";
+    initRegisterPage();
+  </script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Administration — RecordYourWork</title>
+  <script src="/js/theme-boot.js"></script>
+  <link rel="preload" href="/css/style.css" as="style" />
+  <link rel="modulepreload" href="/js/navigation.js" />
+  <link rel="modulepreload" href="/js/router.js" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/dashboard.css" />
+  <link rel="stylesheet" href="/css/activity.css" />
+  <link rel="stylesheet" href="/css/responsive.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="appSidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="mobile-menu-btn" type="button">Menu</button>
+          <strong>System Administration</strong>
+        </div>
+        <div class="topbar-right">
+          <span id="syncStatusPill" class="badge badge-info">Sync</span>
+        </div>
+      </header>
+
+      <main class="content-container">
+        <div id="adminAlert" class="alert hidden"></div>
+        <section class="stats-grid">
+          <div class="stat-card"><div class="stat-label">Total Users</div><div id="admUsers" class="stat-value">0</div></div>
+          <div class="stat-card"><div class="stat-label">Active Users</div><div id="admActive" class="stat-value">0</div></div>
+          <div class="stat-card"><div class="stat-label">Activities Logged</div><div id="admActivities" class="stat-value">0</div></div>
+          <div class="stat-card"><div class="stat-label">Notifications</div><div id="admNotifications" class="stat-value">0</div></div>
+        </section>
+
+        <section class="card" style="margin-bottom:18px;">
+          <h1 style="margin-top:0;font-size:1.2rem;">User Accounts</h1>
+          <div id="adminUsersTable" class="notes-list"></div>
+        </section>
+
+        <section class="card">
+          <h2 style="margin-top:0;font-size:1.15rem;">Security &amp; Audit Events</h2>
+          <div id="auditLogsList"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script type="module">
+    import { initAdminPage } from "/js/admin.js";
+    initAdminPage();
+  </script>
+</body>
+</html>

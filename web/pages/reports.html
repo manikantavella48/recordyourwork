@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Productivity Reports — RecordYourWork</title>
+  <script src="/js/theme-boot.js"></script>
+  <link rel="preload" href="/css/style.css" as="style" />
+  <link rel="modulepreload" href="/js/navigation.js" />
+  <link rel="modulepreload" href="/js/router.js" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/dashboard.css" />
+  <link rel="stylesheet" href="/css/calendar.css" />
+  <link rel="stylesheet" href="/css/responsive.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="appSidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="mobile-menu-btn" type="button">Menu</button>
+          <strong>Productivity Reports &amp; Analytics</strong>
+        </div>
+        <div class="topbar-right">
+          <span id="syncStatusPill" class="badge badge-info">Sync</span>
+        </div>
+      </header>
+
+      <main class="content-container">
+        <div id="reportAlert" class="alert hidden"></div>
+
+        <section class="card" style="margin-bottom:18px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+            <div>
+              <h1 id="reportHeading" style="margin:0;font-size:1.35rem;">Productivity Report</h1>
+              <p id="repComparisonBox" style="margin:4px 0 0;color:var(--color-muted);font-size:0.88rem;"></p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <select id="reportPeriod" class="calendar-picker-input">
+                <option value="DAILY">Daily</option>
+                <option value="WEEKLY">Weekly</option>
+                <option value="MONTHLY" selected>Monthly</option>
+                <option value="QUARTERLY">Quarterly</option>
+                <option value="HALF_YEARLY">Half-Yearly</option>
+                <option value="YEARLY">Yearly</option>
+              </select>
+              <input id="reportAnchorDate" type="date" class="calendar-picker-input" />
+              <button id="loadReportBtn" type="button" class="btn btn-primary btn-sm">Generate</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-export-format="pdf">Export PDF</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-export-format="excel">Export Excel</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-export-format="csv">Export CSV</button>
+            </div>
+          </div>
+          <div id="repStatusBreakdown" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;"></div>
+        </section>
+
+        <section class="stats-grid">
+          <div class="stat-card"><div class="stat-label">Planned Hours</div><div id="repPlannedHours" class="stat-value">0h</div></div>
+          <div class="stat-card"><div class="stat-label">Completed Hours</div><div id="repCompletedHours" class="stat-value" style="color:var(--color-success);">0h</div></div>
+          <div class="stat-card"><div class="stat-label">Actual Productive</div><div id="repProductiveHours" class="stat-value">0h</div></div>
+          <div class="stat-card"><div class="stat-label">Completion Rate</div><div id="repCompletionPct" class="stat-value">0%</div></div>
+        </section>
+
+        <section class="dashboard-grid">
+          <div class="card">
+            <h2 style="margin-top:0;font-size:1.1rem;">Category Time Allocation</h2>
+            <div id="categoryChartBox"></div>
+          </div>
+          <div class="card">
+            <h2 style="margin-top:0;font-size:1.1rem;">Productivity Trend</h2>
+            <div id="trendChartBox"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script type="module">
+    import { initReportsPage } from "/js/reports.js";
+    initReportsPage();
+  </script>
+</body>
+</html>

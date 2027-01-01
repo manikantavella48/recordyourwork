@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Notes — RecordYourWork</title>
+  <script src="/js/theme-boot.js"></script>
+  <link rel="preload" href="/css/style.css" as="style" />
+  <link rel="modulepreload" href="/js/navigation.js" />
+  <link rel="modulepreload" href="/js/router.js" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/activity.css" />
+  <link rel="stylesheet" href="/css/responsive.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="appSidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="mobile-menu-btn" type="button">Menu</button>
+          <strong>My Notes</strong>
+        </div>
+        <div class="topbar-right">
+          <span id="syncStatusPill" class="badge badge-info">Sync</span>
+        </div>
+      </header>
+
+      <main class="content-container">
+        <div class="card">
+          <h1 style="margin-top:0;">Activity Notes Directory</h1>
+          <div id="notesOverviewAlert" class="alert hidden"></div>
+          <form id="notesSearchForm" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+            <input id="notesQuery" type="search" class="form-control" style="flex:1;min-width:220px;" placeholder="Search notes by title or content..." />
+            <button type="submit" class="btn btn-primary btn-sm">Search Notes</button>
+          </form>
+          <div id="allNotesList" class="notes-list"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script type="module">
+    import { initNotesOverviewPage } from "/js/notes-overview.js";
+    initNotesOverviewPage();
+  </script>
+</body>
+</html>

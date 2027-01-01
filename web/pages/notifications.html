@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notifications — RecordYourWork</title>
+  <script src="/js/theme-boot.js"></script>
+  <link rel="preload" href="/css/style.css" as="style" />
+  <link rel="modulepreload" href="/js/navigation.js" />
+  <link rel="modulepreload" href="/js/router.js" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/activity.css" />
+  <link rel="stylesheet" href="/css/responsive.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="appSidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="mobile-menu-btn" type="button">Menu</button>
+          <strong>Hourly Notification Engine</strong>
+        </div>
+        <div class="topbar-right">
+          <span id="syncStatusPill" class="badge badge-info">Sync</span>
+        </div>
+      </header>
+
+      <main class="content-container">
+        <div id="notifAlert" class="alert hidden"></div>
+        <section class="card" style="margin-bottom:18px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+            <div>
+              <h1 style="margin:0;">Reminders &amp; Delivery History</h1>
+              <p id="notifConfigInfo" style="margin:4px 0 0;color:var(--color-muted);font-size:0.9rem;"></p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="enableBrowserNotifBtn" type="button" class="btn btn-secondary btn-sm">Enable Browser Alerts</button>
+              <button id="evaluateHourlyBtn" type="button" class="btn btn-ghost btn-sm">Check Current Hour</button>
+              <button id="sendTestNotifBtn" type="button" class="btn btn-primary btn-sm">Send Test Reminder</button>
+            </div>
+          </div>
+          <div id="notificationsList" class="notes-list"></div>
+        </section>
+
+        <section class="card">
+          <h2 style="margin-top:0;font-size:1.1rem;">Registered Client Devices</h2>
+          <div id="devicesList"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script type="module">
+    import { initNotificationsPage } from "/js/notifications.js";
+    initNotificationsPage();
+  </script>
+</body>
+</html>
