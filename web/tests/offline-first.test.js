@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { createInMemoryStorage, createLocalDb } from "../storage/local-db.js";
 import { SYNC_STATES, createSyncEngine } from "../storage/sync-queue.js";
 import { buildLocalCalendarData, buildLocalReport, searchLocalNotesJoined } from "../js/offline-analytics.js";
+import { getHomeRouteForRole, getNavItemsForRole, normalizeRole } from "../js/navigation.js";
 import { clearSession, ensureAuthenticated, getCachedUser, refreshAccessToken, setSession } from "../services/api.js";
 
 const WEB_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -279,4 +280,74 @@ test("Persistent session opens immediately offline and preserves session on 503 
   } finally {
     mock.restore();
   }
+});
+
+test("RBAC navigation helpers enforce role home routes and menu scopes", () => {
+  assert.equal(normalizeRole("USER"), "FACULTY");
+  assert.equal(getHomeRouteForRole("ADMIN"), "/pages/admin-dashboard.html");
+  assert.equal(getHomeRouteForRole("PRINCIPAL"), "/pages/principal-dashboard.html");
+  assert.equal(getHomeRouteForRole("HOD"), "/pages/hod-dashboard.html");
+  assert.equal(getHomeRouteForRole("FACULTY"), "/pages/dashboard.html");
+  assert.equal(getHomeRouteForRole("USER"), "/pages/dashboard.html");
+
+  const adminIds = getNavItemsForRole("ADMIN").map((i) => i.id);
+  assert.ok(adminIds.includes("admin-dashboard"));
+  assert.ok(adminIds.includes("departments"));
+  assert.ok(adminIds.includes("users"));
+  assert.ok(adminIds.includes("admin"));
+
+  const principalIds = getNavItemsForRole("PRINCIPAL").map((i) => i.id);
+  assert.ok(principalIds.includes("principal-dashboard"));
+  assert.ok(principalIds.includes("departments"));
+  assert.ok(principalIds.includes("users"));
+  assert.ok(!principalIds.includes("admin"));
+
+  const hodIds = getNavItemsForRole("HOD").map((i) => i.id);
+  assert.ok(hodIds.includes("hod-dashboard"));
+  assert.ok(hodIds.includes("users"));
+  assert.ok(hodIds.includes("erp-reports"));
+  assert.ok(!hodIds.includes("departments"));
+  assert.ok(!hodIds.includes("admin"));
+
+  const facultyIds = getNavItemsForRole("FACULTY").map((i) => i.id);
+  assert.ok(facultyIds.includes("dashboard"));
+  assert.ok(facultyIds.includes("daily-planner"));
+  assert.ok(!facultyIds.includes("admin-dashboard"));
+  assert.ok(!facultyIds.includes("principal-dashboard"));
+  assert.ok(!facultyIds.includes("hod-dashboard"));
+  assert.ok(!facultyIds.includes("departments"));
+  assert.ok(!facultyIds.includes("users"));
+  assert.ok(!facultyIds.includes("erp-reports"));
+  assert.ok(!facultyIds.includes("admin"));
+});
+
+test("buildLocalReport does not double-count overlapping actual work hours", () => {
+  const overlapping = [
+    {
+      activityId: 1,
+      activityUuid: "ov-1",
+      userId: 5,
+      title: "Morning Lecture",
+      activityDate: "2027-01-05",
+      startTime: "09:00",
+      endTime: "11:00",
+      status: "COMPLETED",
+      completionPercentage: 100
+    },
+    {
+      activityId: 2,
+      activityUuid: "ov-2",
+      userId: 5,
+      title: "Overlapping Lab Mentoring",
+      activityDate: "2027-01-05",
+      startTime: "10:00",
+      endTime: "12:00",
+      status: "COMPLETED",
+      completionPercentage: 100
+    }
+  ];
+  const rep = buildLocalReport(overlapping, [], "DAILY", "2027-01-05", "Asia/Kolkata");
+  assert.equal(rep.plannedHours, 4);
+  // Union of [09:00, 11:00] and [10:00, 12:00] is [09:00, 12:00] = 3 hours
+  assert.equal(rep.actualProductiveHours, 3);
 });

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Users &amp; Faculty Management — RecordYourWork</title>
+  <script src="/js/theme-boot.js"></script>
+  <link rel="preload" href="/css/style.css" as="style" />
+  <link rel="modulepreload" href="/js/navigation.js" />
+  <link rel="modulepreload" href="/js/router.js" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/dashboard.css" />
+  <link rel="stylesheet" href="/css/erp.css" />
+  <link rel="stylesheet" href="/css/responsive.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="appSidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="mobile-menu-btn" type="button" aria-label="Open navigation panel">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h12M4 17h16" /></svg>
+          </button>
+          <strong>Users &amp; Faculty Directory</strong>
+        </div>
+        <div class="topbar-right">
+          <span id="syncStatusPill" class="badge badge-info">Sync</span>
+        </div>
+      </header>
+
+      <main class="content-container">
+        <div id="usersAlert" class="alert hidden"></div>
+
+        <section class="card">
+          <div class="erp-toolbar">
+            <div class="erp-filters">
+              <input id="userSearchInput" type="search" class="form-control" style="min-width:200px;" placeholder="Search name, email, employee ID..." />
+              <select id="userRoleFilter" class="calendar-picker-input" aria-label="Filter role">
+                <option value="">All Allowed Roles</option>
+                <option value="PRINCIPAL">Principal</option>
+                <option value="HOD">HOD</option>
+                <option value="FACULTY">Faculty</option>
+                <option value="ADMIN">Admin</option>
+              </select>
+              <select id="userDeptFilter" class="calendar-picker-input" aria-label="Filter department">
+                <option value="">All Departments</option>
+              </select>
+              <select id="userStatusFilter" class="calendar-picker-input" aria-label="Filter status">
+                <option value="">All Statuses</option>
+                <option value="ACTIVE">Active</option>
+                <option value="INACTIVE">Inactive</option>
+                <option value="DEACTIVATED">Deactivated</option>
+                <option value="SUSPENDED">Suspended</option>
+              </select>
+            </div>
+            <button id="openAddUserBtn" type="button" class="btn btn-primary btn-sm">+ Add Account</button>
+          </div>
+
+          <div id="usersTableWrap" class="erp-table-wrap"></div>
+          <div id="usersPagination" class="erp-pagination"></div>
+        </section>
+
+        <!-- Create / Edit User Modal -->
+        <div id="userModalBackdrop" class="erp-modal-backdrop hidden">
+          <div class="erp-modal" role="dialog" aria-modal="true" aria-labelledby="userModalTitle">
+            <div class="erp-modal-head">
+              <h2 id="userModalTitle">Create Account</h2>
+              <button type="button" class="btn btn-ghost btn-sm" id="closeUserModalBtn">Close</button>
+            </div>
+            <form id="userForm">
+              <input id="editUserIdInput" type="hidden" />
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="uEmpId">Employee ID</label>
+                  <input id="uEmpId" class="form-control" maxlength="60" placeholder="e.g. EMP-FAC-101" />
+                </div>
+                <div class="form-group">
+                  <label for="uFullName">Full Name *</label>
+                  <input id="uFullName" class="form-control" maxlength="120" required />
+                </div>
+              </div>
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="uEmail">Email Address *</label>
+                  <input id="uEmail" type="email" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label for="uMobile">Mobile Number</label>
+                  <input id="uMobile" class="form-control" maxlength="30" />
+                </div>
+              </div>
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="uRole">Role *</label>
+                  <select id="uRole" class="form-control" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="uDept">Department</label>
+                  <select id="uDept" class="form-control"></select>
+                </div>
+              </div>
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="uDesignation">Designation</label>
+                  <input id="uDesignation" class="form-control" placeholder="e.g. Assistant Professor" />
+                </div>
+                <div class="form-group">
+                  <label for="uDoj">Date of Joining</label>
+                  <input id="uDoj" type="date" class="form-control" />
+                </div>
+              </div>
+              <div id="uPasswordGroup" class="form-group">
+                <label for="uPassword">Initial Password * (8+ chars, upper, lower &amp; number)</label>
+                <input id="uPassword" type="password" class="form-control" />
+              </div>
+              <div class="quick-actions">
+                <button type="submit" class="btn btn-primary btn-sm">Save User</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="cancelUserModalBtn">Cancel</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Transfer Department Modal -->
+        <div id="transferModalBackdrop" class="erp-modal-backdrop hidden">
+          <div class="erp-modal" role="dialog" aria-modal="true" aria-labelledby="transferModalTitle">
+            <div class="erp-modal-head">
+              <h2 id="transferModalTitle">Transfer Faculty Department</h2>
+              <button type="button" class="btn btn-ghost btn-sm" id="closeTransferModalBtn">Close</button>
+            </div>
+            <p id="transferUserLabel" style="margin:0 0 12px;color:var(--color-muted);font-size:0.88rem;"></p>
+            <form id="transferForm">
+              <input id="transferUserIdInput" type="hidden" />
+              <div class="form-group">
+                <label for="transferDeptSelect">Target Active Department *</label>
+                <select id="transferDeptSelect" class="form-control" required></select>
+              </div>
+              <div class="form-group">
+                <label for="transferReasonInput">Transfer Reason</label>
+                <input id="transferReasonInput" class="form-control" placeholder="e.g. Interdisciplinary AI & Data Engineering assignment" />
+              </div>
+              <div class="quick-actions">
+                <button type="submit" class="btn btn-primary btn-sm">Confirm Transfer</button>
+              </div>
+            </form>
+            <hr class="divider" />
+            <h3 style="margin:0 0 8px;font-size:1rem;">Department Assignment History</h3>
+            <div id="facultyHistoryBox" style="font-size:0.84rem;"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script type="module">
+    import { initUsersManagementPage } from "/js/users-management.js";
+    initUsersManagementPage();
+  </script>
+</body>
+</html>

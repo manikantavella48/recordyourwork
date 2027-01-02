@@ -22,6 +22,8 @@ public class TokenManager {
     private static final String KEY_REFRESH = "refresh_token";
     private static final String KEY_USER_NAME = "user_name";
     private static final String KEY_TIMEZONE = "user_timezone";
+    private static final String KEY_USER_ROLE = "user_role";
+    private static final String KEY_DEPT_LABEL = "user_dept_label";
     private static final String KEY_BASE_URL = "api_base_url";
 
     private final SharedPreferences prefs;
@@ -37,6 +39,30 @@ public class TokenManager {
                 .putString(KEY_USER_NAME, fullName)
                 .putString(KEY_TIMEZONE, timezone != null ? timezone : "Asia/Kolkata")
                 .apply();
+    }
+
+    public void saveUserContext(String role, String departmentCode, String departmentName) {
+        String normRole = role != null && !"USER".equalsIgnoreCase(role.trim())
+                ? role.trim().toUpperCase()
+                : "FACULTY";
+        String deptLabel = "";
+        if (departmentCode != null && !departmentCode.trim().isEmpty()) {
+            deptLabel = departmentName != null && !departmentName.trim().isEmpty()
+                    ? departmentCode.trim() + " — " + departmentName.trim()
+                    : departmentCode.trim();
+        }
+        prefs.edit()
+                .putString(KEY_USER_ROLE, normRole)
+                .putString(KEY_DEPT_LABEL, deptLabel)
+                .apply();
+    }
+
+    public String getRole() {
+        return prefs.getString(KEY_USER_ROLE, "FACULTY");
+    }
+
+    public String getDepartmentLabel() {
+        return prefs.getString(KEY_DEPT_LABEL, "");
     }
 
     public String getAccessToken() {

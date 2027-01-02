@@ -7,7 +7,13 @@ public record AdminOverviewResponse(
         long activeUsers,
         long totalActivities,
         long totalNotifications,
-        long totalSyncEvents,
-        Instant serverUtcNow
+        long totalSyncLogs,
+        Instant generatedAt,
+        long totalDepartments,
+        long activeDepartments,
+        long totalHods,
+        long totalFaculty,
+        double totalPlannedHours,
+        double totalActualHours
 ) {
 }

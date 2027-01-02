@@ -24,3 +24,6 @@ app:
     require-email-verification: false
     expose-dev-tokens: true
     rate-limit-max-attempts: 100
+  seed:
+    default-departments: false
+    demo-accounts: false

@@ -41,9 +41,16 @@ public final class AuthDtos {
 
     public static class UserProfileResponse {
         public Long userId;
+        public String employeeId;
         public String fullName;
         public String email;
+        public String mobileNumber;
         public String role;
+        public Long departmentId;
+        public String departmentCode;
+        public String departmentName;
+        public String designation;
+        public String dateOfJoining;
         public String status;
         public boolean emailVerified;
         public String timezone;

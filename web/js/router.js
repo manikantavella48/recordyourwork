@@ -1,4 +1,10 @@
 const ROUTE_LOADERS = {
+  "/pages/admin-dashboard.html": async () => (await import("./erp-dashboard.js")).initAdminDashboardPage(),
+  "/pages/principal-dashboard.html": async () => (await import("./erp-dashboard.js")).initPrincipalDashboardPage(),
+  "/pages/hod-dashboard.html": async () => (await import("./erp-dashboard.js")).initHodDashboardPage(),
+  "/pages/departments.html": async () => (await import("./departments.js")).initDepartmentsPage(),
+  "/pages/users.html": async () => (await import("./users-management.js")).initUsersManagementPage(),
+  "/pages/erp-reports.html": async () => (await import("./erp-reports.js")).initErpReportsPage(),
   "/pages/dashboard.html": async () => (await import("./dashboard.js")).initDashboardPage(),
   "/pages/daily-planner.html": async () => (await import("./timetable.js")).initDailyPlannerPage(),
   "/pages/add-activity.html": async () => (await import("./activity.js")).initAddActivityPage(),
@@ -261,6 +267,12 @@ function updateSidebarActiveState(urlObj) {
     activeId = "activities";
   } else {
     const byPath = {
+      "/pages/admin-dashboard.html": "admin-dashboard",
+      "/pages/principal-dashboard.html": "principal-dashboard",
+      "/pages/hod-dashboard.html": "hod-dashboard",
+      "/pages/departments.html": "departments",
+      "/pages/users.html": "users",
+      "/pages/erp-reports.html": "erp-reports",
       "/pages/dashboard.html": "dashboard",
       "/pages/daily-planner.html": "daily-planner",
       "/pages/add-activity.html": "add-activity",

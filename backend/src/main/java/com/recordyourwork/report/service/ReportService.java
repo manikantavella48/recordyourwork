@@ -37,17 +37,20 @@ public class ReportService {
     private final CategoryRepository categoryRepository;
     private final CalendarService calendarService;
     private final UserService userService;
+    private final WorkHourCalculator workHourCalculator;
 
     public ReportService(
             ActivityRepository activityRepository,
             CategoryRepository categoryRepository,
             CalendarService calendarService,
-            UserService userService
+            UserService userService,
+            WorkHourCalculator workHourCalculator
     ) {
         this.activityRepository = activityRepository;
         this.categoryRepository = categoryRepository;
         this.calendarService = calendarService;
         this.userService = userService;
+        this.workHourCalculator = workHourCalculator;
     }
 
     @Transactional(readOnly = true)
@@ -222,68 +225,20 @@ public class ReportService {
     }
 
     private AggregateMetrics aggregate(List<Activity> activities) {
-        int total = activities.size();
-        int completedCount = 0;
-        int partialCount = 0;
-        int pendingCount = 0;
-        int skippedCount = 0;
-
-        double plannedMinutes = 0;
-        double completedMinutes = 0;
-        double partialMinutes = 0;
-        double pendingMinutes = 0;
-        double skippedMinutes = 0;
-        double productiveMinutes = 0;
-        double sumPct = 0;
-
-        for (Activity a : activities) {
-            double planned = Math.max(0, Duration.between(a.getStartTime(), a.getEndTime()).toMinutes());
-            double pct = a.getCompletionPercentage() != null ? a.getCompletionPercentage().doubleValue() : 0.0;
-            sumPct += pct;
-            plannedMinutes += planned;
-
-            if (a.getActualDurationMinutes() > 0) {
-                productiveMinutes += a.getActualDurationMinutes();
-            } else if (a.getStatus() == ActivityStatus.COMPLETED) {
-                productiveMinutes += planned;
-            } else if (a.getStatus() == ActivityStatus.PARTIALLY_COMPLETED || a.getStatus() == ActivityStatus.IN_PROGRESS) {
-                productiveMinutes += planned * (pct / 100.0);
-            }
-
-            switch (a.getStatus()) {
-                case COMPLETED -> {
-                    completedCount++;
-                    completedMinutes += planned;
-                }
-                case PARTIALLY_COMPLETED -> {
-                    partialCount++;
-                    partialMinutes += planned;
-                }
-                case NOT_STARTED, IN_PROGRESS -> {
-                    pendingCount++;
-                    pendingMinutes += planned;
-                }
-                case SKIPPED -> {
-                    skippedCount++;
-                    skippedMinutes += planned;
-                }
-            }
-        }
-
-        double avgPct = total == 0 ? 0.0 : round2(sumPct / total);
+        var m = workHourCalculator.calculate(activities);
         return new AggregateMetrics(
-                total,
-                completedCount,
-                partialCount,
-                pendingCount,
-                skippedCount,
-                round2(plannedMinutes / 60.0),
-                round2(completedMinutes / 60.0),
-                round2(partialMinutes / 60.0),
-                round2(pendingMinutes / 60.0),
-                round2(skippedMinutes / 60.0),
-                round2(productiveMinutes / 60.0),
-                avgPct
+                m.totalActivities(),
+                m.completedCount(),
+                m.partiallyCompletedCount(),
+                m.pendingCount(),
+                m.skippedCount(),
+                m.totalPlannedHours(),
+                m.completedHours(),
+                m.partiallyCompletedHours(),
+                m.pendingHours(),
+                m.skippedHours(),
+                m.totalActualHours(),
+                m.averageCompletionPercentage()
         );
     }
 

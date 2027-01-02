@@ -15,6 +15,7 @@ import com.recordyourwork.auth.repository.RefreshTokenRepository;
 import com.recordyourwork.common.BadRequestException;
 import com.recordyourwork.common.ConflictException;
 import com.recordyourwork.common.UnauthorizedException;
+import com.recordyourwork.rbac.service.RbacService;
 import com.recordyourwork.security.JwtService;
 import com.recordyourwork.security.RateLimitService;
 import com.recordyourwork.security.UserPrincipal;
@@ -52,6 +53,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final RateLimitService rateLimitService;
     private final EmailService emailService;
+    private final RbacService rbacService;
 
     private final long refreshExpirationMs;
     private final boolean requireEmailVerification;
@@ -68,6 +70,7 @@ public class AuthService {
             JwtService jwtService,
             RateLimitService rateLimitService,
             EmailService emailService,
+            RbacService rbacService,
             @Value("${app.jwt.refresh-expiration-ms:604800000}") long refreshExpirationMs,
             @Value("${app.auth.require-email-verification:false}") boolean requireEmailVerification,
             @Value("${app.auth.require-terms-acceptance:false}") boolean requireTermsAcceptance,
@@ -82,6 +85,7 @@ public class AuthService {
         this.jwtService = jwtService;
         this.rateLimitService = rateLimitService;
         this.emailService = emailService;
+        this.rbacService = rbacService;
         this.refreshExpirationMs = refreshExpirationMs;
         this.requireEmailVerification = requireEmailVerification;
         this.requireTermsAcceptance = requireTermsAcceptance;
@@ -107,7 +111,7 @@ public class AuthService {
         user.setFullName(request.fullName().trim());
         user.setEmail(canonicalEmail);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
-        user.setRole("USER");
+        user.setRole("FACULTY");
         user.setStatus("ACTIVE");
         user.setEmailVerified(!requireEmailVerification);
         user = userRepository.save(user);
@@ -145,7 +149,7 @@ public class AuthService {
             throw new UnauthorizedException("Invalid email or password");
         }
 
-        if (!"ACTIVE".equalsIgnoreCase(user.getStatus())) {
+        if (!"ACTIVE".equalsIgnoreCase(user.getStatus()) || user.getDeletedAt() != null) {
             logAudit(user.getUserId(), "LOGIN_BLOCKED", "USER", String.valueOf(user.getUserId()),
                     "Inactive account");
             throw new UnauthorizedException("Invalid email or password");
@@ -200,7 +204,7 @@ public class AuthService {
 
         User user = userRepository.findById(existing.getUserId())
                 .orElseThrow(() -> new UnauthorizedException("Account no longer exists"));
-        if (!"ACTIVE".equalsIgnoreCase(user.getStatus())) {
+        if (!"ACTIVE".equalsIgnoreCase(user.getStatus()) || user.getDeletedAt() != null) {
             throw new UnauthorizedException("Account is not active");
         }
 
@@ -385,7 +389,9 @@ public class AuthService {
                 user.getEmail(),
                 user.getPasswordHash(),
                 user.getRole(),
-                "ACTIVE".equalsIgnoreCase(user.getStatus()),
+                user.getDepartmentId(),
+                rbacService.getPermissionNamesForRole(user.getRole()),
+                "ACTIVE".equalsIgnoreCase(user.getStatus()) && user.getDeletedAt() == null,
                 user.isEmailVerified()
         );
     }

@@ -32,7 +32,7 @@ test("All HTML modules include anti-flash theme boot and preloads", () => {
       .filter((f) => f.endsWith(".html"))
       .map((f) => `pages/${f}`)
   ];
-  assert.equal(htmlFiles.length, 16);
+  assert.equal(htmlFiles.length, 22);
 
   const authOnly = new Set(["index.html", "pages/login.html", "pages/register.html"]);
 

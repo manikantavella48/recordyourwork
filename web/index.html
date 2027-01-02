@@ -23,10 +23,11 @@
   </main>
   <script type="module">
     import { ensureAuthenticated, registerServiceWorker } from "/services/api.js";
+    import { getHomeRouteForRole } from "/js/navigation.js";
     registerServiceWorker();
     const user = await ensureAuthenticated({ redirectTo: "/pages/login.html" });
     if (user) {
-      window.location.replace("/pages/dashboard.html");
+      window.location.replace(getHomeRouteForRole(user.role));
     }
   </script>
 </body>

@@ -44,7 +44,12 @@ public class DashboardFragment extends Fragment {
         TextView tvClock = view.findViewById(R.id.tvLiveClock);
         TextView tvSummary = view.findViewById(R.id.tvSummary);
 
-        tvWelcome.setText("Welcome back, " + tm.getUserName());
+        String role = tm.getRole();
+        String dept = tm.getDepartmentLabel();
+        String contextLine = (dept != null && !dept.isEmpty())
+                ? " [" + role + " · " + dept + "]"
+                : " [" + role + "]";
+        tvWelcome.setText("Welcome back, " + tm.getUserName() + contextLine);
         ZoneId zone = ZoneId.of(tm.getTimezone());
         tvClock.setText(ZonedDateTime.now(zone).format(DateTimeFormatter.ofPattern("EEE dd MMM yyyy HH:mm")) + " (" + zone.getId() + ")");
 

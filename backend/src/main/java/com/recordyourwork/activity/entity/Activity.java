@@ -23,7 +23,8 @@ import java.time.LocalTime;
         indexes = {
                 @Index(name = "idx_activity_user_date", columnList = "user_id, activity_date"),
                 @Index(name = "idx_activity_user_status", columnList = "user_id, status"),
-                @Index(name = "idx_activity_user_datetime", columnList = "user_id, start_datetime")
+                @Index(name = "idx_activity_user_datetime", columnList = "user_id, start_datetime"),
+                @Index(name = "idx_activity_dept_date", columnList = "department_id, activity_date")
         }
 )
 public class Activity {
@@ -38,6 +39,9 @@ public class Activity {
 
     @Column(name = "user_id", nullable = false)
     private Long userId;
+
+    @Column(name = "department_id")
+    private Long departmentId;
 
     @Column(name = "plan_id")
     private Long planId;
@@ -138,6 +142,14 @@ public class Activity {
 
     public void setUserId(Long userId) {
         this.userId = userId;
+    }
+
+    public Long getDepartmentId() {
+        return departmentId;
+    }
+
+    public void setDepartmentId(Long departmentId) {
+        this.departmentId = departmentId;
     }
 
     public Long getPlanId() {

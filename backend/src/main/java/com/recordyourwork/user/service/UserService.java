@@ -2,6 +2,10 @@ package com.recordyourwork.user.service;
 
 import com.recordyourwork.common.BadRequestException;
 import com.recordyourwork.common.ResourceNotFoundException;
+import com.recordyourwork.department.entity.Department;
+import com.recordyourwork.department.repository.DepartmentRepository;
+import com.recordyourwork.rbac.model.RoleType;
+import com.recordyourwork.rbac.service.RbacService;
 import com.recordyourwork.user.dto.UpdateProfileRequest;
 import com.recordyourwork.user.dto.UserProfileResponse;
 import com.recordyourwork.user.entity.User;
@@ -22,15 +26,21 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final UserSettingsRepository settingsRepository;
+    private final DepartmentRepository departmentRepository;
+    private final RbacService rbacService;
     private final String defaultTimezone;
 
     public UserService(
             UserRepository userRepository,
             UserSettingsRepository settingsRepository,
+            DepartmentRepository departmentRepository,
+            RbacService rbacService,
             @Value("${app.defaults.timezone:Asia/Kolkata}") String defaultTimezone
     ) {
         this.userRepository = userRepository;
         this.settingsRepository = settingsRepository;
+        this.departmentRepository = departmentRepository;
+        this.rbacService = rbacService;
         this.defaultTimezone = defaultTimezone;
     }
 
@@ -47,6 +57,7 @@ public class UserService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         UserSettings settings = getOrCreateSettings(userId);
+        boolean userChanged = false;
 
         if (request.fullName() != null) {
             String trimmed = request.fullName().trim();
@@ -54,6 +65,16 @@ public class UserService {
                 throw new BadRequestException("Full name must be between 1 and 120 characters");
             }
             user.setFullName(trimmed);
+            userChanged = true;
+        }
+
+        if (request.mobileNumber() != null) {
+            String mobile = request.mobileNumber().trim();
+            user.setMobileNumber(mobile.isEmpty() ? null : mobile);
+            userChanged = true;
+        }
+
+        if (userChanged) {
             userRepository.save(user);
         }
 
@@ -113,12 +134,23 @@ public class UserService {
         }
     }
 
-    private UserProfileResponse toResponse(User user, UserSettings settings) {
+    public UserProfileResponse toResponse(User user, UserSettings settings) {
+        String normalizedRole = RoleType.normalizeName(user.getRole());
+        Long effectiveDeptId = user.getDepartmentId();
+        if (effectiveDeptId == null && RoleType.HOD.name().equals(normalizedRole)) {
+            effectiveDeptId = departmentRepository.findByHodUserIdAndDeletedAtIsNull(user.getUserId())
+                    .map(Department::getDepartmentId)
+                    .orElse(null);
+        }
+        Department dept = effectiveDeptId != null
+                ? departmentRepository.findById(effectiveDeptId).orElse(null)
+                : null;
+
         return new UserProfileResponse(
                 user.getUserId(),
                 user.getFullName(),
                 user.getEmail(),
-                user.getRole(),
+                normalizedRole,
                 user.getStatus(),
                 user.isEmailVerified(),
                 user.getCreatedAt(),
@@ -127,7 +159,15 @@ public class UserService {
                 settings.getWorkingStart(),
                 settings.getWorkingEnd(),
                 settings.getTheme(),
-                settings.getLanguage()
+                settings.getLanguage(),
+                user.getEmployeeId(),
+                user.getMobileNumber(),
+                effectiveDeptId,
+                dept != null ? dept.getDepartmentCode() : null,
+                dept != null ? dept.getDepartmentName() : null,
+                user.getDesignation(),
+                user.getDateOfJoining(),
+                rbacService.getPermissionNamesForRole(normalizedRole)
         );
     }
 }

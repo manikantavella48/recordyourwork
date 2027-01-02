@@ -10,6 +10,7 @@
   <link rel="modulepreload" href="/js/router.js" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/erp.css" />
   <link rel="stylesheet" href="/css/responsive.css" />
 </head>
 <body>
@@ -29,20 +30,46 @@
       </header>
 
       <main class="content-container">
-        <div class="card" style="max-width:640px;margin:0 auto;">
+        <div class="card" style="max-width:700px;margin:0 auto;">
           <h1 style="margin-top:0;">Profile Information</h1>
           <div id="profileMeta" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;"></div>
           <div id="profileAlert" class="alert hidden"></div>
 
           <form id="profileForm">
-            <div class="form-group">
-              <label for="fullName">Full Name</label>
-              <input id="fullName" name="fullName" type="text" class="form-control" maxlength="120" required />
-              <span class="field-error" data-error-for="fullName"></span>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="fullName">Full Name</label>
+                <input id="fullName" name="fullName" type="text" class="form-control" maxlength="120" required />
+                <span class="field-error" data-error-for="fullName"></span>
+              </div>
+              <div class="form-group">
+                <label for="emailDisplay">Email Address</label>
+                <input id="emailDisplay" type="email" class="form-control" disabled />
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="mobileNumber">Mobile Number</label>
+                <input id="mobileNumber" name="mobileNumber" type="text" class="form-control" maxlength="30" />
+              </div>
+              <div class="form-group">
+                <label for="employeeIdDisplay">Employee ID</label>
+                <input id="employeeIdDisplay" type="text" class="form-control" disabled />
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="departmentDisplay">Department</label>
+                <input id="departmentDisplay" type="text" class="form-control" disabled />
+              </div>
+              <div class="form-group">
+                <label for="designationDisplay">Designation</label>
+                <input id="designationDisplay" type="text" class="form-control" disabled />
+              </div>
             </div>
             <div class="form-group">
-              <label for="emailDisplay">Email Address</label>
-              <input id="emailDisplay" type="email" class="form-control" disabled />
+              <label for="dojDisplay">Date of Joining</label>
+              <input id="dojDisplay" type="text" class="form-control" disabled />
             </div>
             <button type="submit" class="btn btn-primary">Save Profile</button>
           </form>

@@ -68,7 +68,7 @@ class AuthAndSecurityIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Set-Cookie", notNullValue()))
                 .andExpect(jsonPath("$.accessToken", notNullValue()))
-                .andExpect(jsonPath("$.user.role").value("USER"))
+                .andExpect(jsonPath("$.user.role").value("FACULTY"))
                 .andExpect(jsonPath("$.user.email").value(email))
                 .andExpect(jsonPath("$.user.timezone").value("Asia/Kolkata"))
                 .andReturn();

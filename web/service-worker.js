@@ -1,4 +1,4 @@
-const CACHE_NAME = "ryw-static-v14";
+const CACHE_NAME = "ryw-static-v15";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
@@ -20,12 +20,19 @@ const STATIC_ASSETS = [
   "/pages/profile.html",
   "/pages/settings.html",
   "/pages/admin.html",
+  "/pages/admin-dashboard.html",
+  "/pages/principal-dashboard.html",
+  "/pages/hod-dashboard.html",
+  "/pages/departments.html",
+  "/pages/users.html",
+  "/pages/erp-reports.html",
   "/css/style.css",
   "/css/auth.css",
   "/css/dashboard.css",
   "/css/planner.css",
   "/css/activity.css",
   "/css/calendar.css",
+  "/css/erp.css",
   "/css/responsive.css",
   "/services/api.js",
   "/services/planner-api.js",
@@ -37,6 +44,8 @@ const STATIC_ASSETS = [
   "/services/calendar-api.js",
   "/services/goals-habits-api.js",
   "/services/admin-api.js",
+  "/services/departments-api.js",
+  "/services/users-api.js",
   "/storage/local-db.js",
   "/storage/sync-queue.js",
   "/js/validation.js",
@@ -57,6 +66,11 @@ const STATIC_ASSETS = [
   "/js/calendar-view.js",
   "/js/notifications.js",
   "/js/reports.js",
+  "/js/erp-charts.js",
+  "/js/erp-dashboard.js",
+  "/js/departments.js",
+  "/js/users-management.js",
+  "/js/erp-reports.js",
   "/js/goals-habits.js",
   "/js/admin.js"
 ];
