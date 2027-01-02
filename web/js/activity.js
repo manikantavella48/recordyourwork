@@ -1,9 +1,4 @@
-import {
-  deleteActivity,
-  getActivity,
-  listCategories,
-  updateActivityStatus
-} from "../services/activity-api.js";
+import { getActivity, listCategories } from "../services/activity-api.js";
 import { localDb } from "../storage/local-db.js";
 import { syncEngine } from "../storage/sync-queue.js";
 import { bindStatusAndPercentageInputs, formatStatusBadge } from "./activity-status.js";
@@ -13,26 +8,38 @@ import { initNotesSection } from "./notes.js";
 import { navigateTo } from "./router.js";
 import { escapeHtml, showFormFieldErrors, validateActivityForm } from "./validation.js";
 
-async function populateCategoryDropdown(selectId, selectedId = null) {
-  const select = document.getElementById(selectId);
-  if (!select) return;
-
-  let categories = [];
-  try {
-    categories = await listCategories();
-    await localDb.saveCategories(categories);
-  } catch {
-    categories = await localDb.getCategories();
-  }
-
+function renderCategoryOptions(select, categories, selectedId = null) {
+  const currentVal = selectedId != null ? String(selectedId) : select.value;
   select.innerHTML =
     `<option value="">-- No Category --</option>` +
     categories
       .map(
         (c) =>
-          `<option value="${c.categoryId}" ${String(selectedId) === String(c.categoryId) ? "selected" : ""}>${escapeHtml(c.categoryName)}</option>`
+          `<option value="${c.categoryId}" ${currentVal === String(c.categoryId) ? "selected" : ""}>${escapeHtml(c.categoryName)}</option>`
       )
       .join("");
+}
+
+async function populateCategoryDropdown(selectId, selectedId = null) {
+  const select = document.getElementById(selectId);
+  if (!select) return;
+
+  // Render cached categories immediately
+  const cached = await localDb.getCategories();
+  renderCategoryOptions(select, cached, selectedId);
+
+  if (!navigator.onLine) return;
+
+  // Refresh categories in background without blocking form entry
+  void (async () => {
+    try {
+      const fresh = await listCategories();
+      await localDb.saveCategories(fresh);
+      renderCategoryOptions(select, fresh, selectedId);
+    } catch {
+      // Keep cached categories
+    }
+  })();
 }
 
 export async function initAddActivityPage() {
@@ -76,7 +83,11 @@ export async function initAddActivityPage() {
     if (Object.keys(errors).length > 0) return;
 
     try {
-      await syncEngine.saveActivityOfflineFirst(payload, { isEdit: false, userId: user.userId });
+      await syncEngine.saveActivityOfflineFirst(payload, {
+        isEdit: false,
+        userId: user.userId,
+        backgroundSync: true
+      });
       await navigateTo(`/pages/daily-planner.html?date=${encodeURIComponent(payload.activityDate)}`);
     } catch (err) {
       alertBox.textContent = err.message;
@@ -94,34 +105,35 @@ export async function initEditActivityPage() {
   const uuid = params.get("uuid");
   const alertBox = document.getElementById("activityAlert");
 
-  let activity = null;
-  try {
-    if (id) {
+  let activity = await localDb.getActivityByIdOrUuid(uuid || id);
+  if (!activity && id && navigator.onLine) {
+    try {
       activity = await getActivity(id);
       await localDb.saveActivity({ ...activity, syncState: "SYNCED" });
-    } else if (uuid) {
-      activity = await localDb.getActivityByIdOrUuid(uuid);
+    } catch {
+      activity = null;
     }
-  } catch {
-    activity = await localDb.getActivityByIdOrUuid(id || uuid);
   }
 
   if (!activity) {
-    alertBox.textContent = "Activity not found.";
+    alertBox.textContent = "Activity not found in local cache or server.";
     alertBox.className = "alert alert-error";
     return;
   }
 
-  document.getElementById("title").value = activity.title || "";
-  document.getElementById("description").value = activity.description || "";
-  document.getElementById("activityDate").value = activity.activityDate || "";
-  document.getElementById("startTime").value = (activity.startTime || "").slice(0, 5);
-  document.getElementById("endTime").value = (activity.endTime || "").slice(0, 5);
-  document.getElementById("priority").value = activity.priority || "MEDIUM";
-  document.getElementById("status").value = activity.status || "NOT_STARTED";
-  document.getElementById("completionPercentage").value = activity.completionPercentage ?? 0;
-  document.getElementById("remarks").value = activity.remarks || "";
+  const fillForm = (a) => {
+    document.getElementById("title").value = a.title || "";
+    document.getElementById("description").value = a.description || "";
+    document.getElementById("activityDate").value = a.activityDate || "";
+    document.getElementById("startTime").value = (a.startTime || "").slice(0, 5);
+    document.getElementById("endTime").value = (a.endTime || "").slice(0, 5);
+    document.getElementById("priority").value = a.priority || "MEDIUM";
+    document.getElementById("status").value = a.status || "NOT_STARTED";
+    document.getElementById("completionPercentage").value = a.completionPercentage ?? 0;
+    document.getElementById("remarks").value = a.remarks || "";
+  };
 
+  fillForm(activity);
   await populateCategoryDropdown("categoryId", activity.categoryId);
   bindStatusAndPercentageInputs("status", "completionPercentage");
 
@@ -141,12 +153,11 @@ export async function initEditActivityPage() {
     if (Object.keys(errors).length > 0) return;
 
     try {
-      const saved = await syncEngine.saveActivityOfflineFirst(payload, { isEdit: true, userId: user.userId });
-      if (saved?.syncState === "CONFLICT") {
-        alertBox.textContent = "Version conflict detected! Open the Daily Planner to choose between your edit and the server version.";
-        alertBox.className = "alert alert-error";
-        return;
-      }
+      await syncEngine.saveActivityOfflineFirst(payload, {
+        isEdit: true,
+        userId: user.userId,
+        backgroundSync: true
+      });
       await navigateTo(`/pages/daily-planner.html?date=${encodeURIComponent(payload.activityDate)}`);
     } catch (err) {
       alertBox.textContent = err.message;
@@ -164,28 +175,40 @@ export async function initActivityDetailsPage() {
   const uuid = params.get("uuid");
   const alertBox = document.getElementById("detailsAlert");
 
-  let activity = null;
-  async function loadActivity() {
+  let activity = await localDb.getActivityByIdOrUuid(uuid || id);
+  if (!activity && id && navigator.onLine) {
     try {
-      if (id) {
-        activity = await getActivity(id);
-        await localDb.saveActivity({ ...activity, syncState: "SYNCED" });
-      } else {
-        activity = await localDb.getActivityByIdOrUuid(uuid);
-      }
+      activity = await getActivity(id);
+      await localDb.saveActivity({ ...activity, syncState: "SYNCED" });
     } catch {
-      activity = await localDb.getActivityByIdOrUuid(id || uuid);
+      activity = null;
     }
-    if (!activity) {
-      alertBox.textContent = "Activity not found or inaccessible.";
-      alertBox.className = "alert alert-error";
-      return;
-    }
-    renderDetails(activity);
   }
 
-  await loadActivity();
-  if (!activity) return;
+  if (!activity) {
+    alertBox.textContent = "Activity not found or inaccessible.";
+    alertBox.className = "alert alert-error";
+    return;
+  }
+
+  renderDetails(activity);
+
+  // Silent background refresh of activity details if online & not dirty locally
+  if (id && navigator.onLine && activity.syncState === "SYNCED") {
+    void (async () => {
+      try {
+        const fresh = await getActivity(id);
+        const latestLocal = await localDb.getActivityByUuid(fresh.activityUuid);
+        if (!latestLocal || latestLocal.syncState === "SYNCED") {
+          activity = { ...fresh, syncState: "SYNCED" };
+          await localDb.saveActivity(activity);
+          renderDetails(activity);
+        }
+      } catch {
+        // Keep local copy silently
+      }
+    })();
+  }
 
   await initNotesSection({
     activityId: activity.activityId,
@@ -204,22 +227,17 @@ export async function initActivityDetailsPage() {
       const remarks = document.getElementById("statusRemarks").value.trim();
 
       try {
-        if (activity.activityId != null && navigator.onLine) {
-          activity = await updateActivityStatus(activity.activityId, {
+        activity = await syncEngine.saveActivityOfflineFirst(
+          {
+            ...activity,
             status,
-            completionPercentage: pct,
-            remarks: remarks || null,
-            version: activity.version
-          });
-          await localDb.saveActivity({ ...activity, syncState: "SYNCED" });
-        } else {
-          activity = await syncEngine.saveActivityOfflineFirst(
-            { ...activity, status, completionPercentage: status === "COMPLETED" ? 100 : pct, remarks },
-            { isEdit: true, userId: user.userId }
-          );
-        }
+            completionPercentage: status === "COMPLETED" ? 100 : pct,
+            remarks
+          },
+          { isEdit: true, userId: user.userId, backgroundSync: true }
+        );
         renderDetails(activity);
-        alertBox.textContent = "Status updated.";
+        alertBox.textContent = navigator.onLine ? "Status updated (syncing)." : "Status updated locally (will sync online).";
         alertBox.className = "alert alert-success";
       } catch (err) {
         alertBox.textContent = err.message;
@@ -233,10 +251,7 @@ export async function initActivityDetailsPage() {
     deleteBtn.addEventListener("click", async () => {
       if (!confirm("Delete this activity?")) return;
       try {
-        if (activity.activityId != null && navigator.onLine) {
-          await deleteActivity(activity.activityId);
-        }
-        await syncEngine.deleteActivityOfflineFirst(activity.activityUuid);
+        await syncEngine.deleteActivityOfflineFirst(activity.activityUuid, { backgroundSync: true });
         await navigateTo(`/pages/daily-planner.html?date=${encodeURIComponent(activity.activityDate)}`);
       } catch (err) {
         alertBox.textContent = err.message;

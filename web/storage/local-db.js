@@ -1,6 +1,6 @@
 const DB_NAME = "recordyourwork_local";
-const DB_VERSION = 1;
-const STORES = ["activities", "notes", "categories", "syncQueue", "meta"];
+const DB_VERSION = 2;
+const STORES = ["activities", "notes", "categories", "syncQueue", "meta", "cache", "pendingActions"];
 
 export function createInMemoryStorage() {
   const tables = {
@@ -8,7 +8,9 @@ export function createInMemoryStorage() {
     notes: new Map(),
     categories: new Map(),
     syncQueue: new Map(),
-    meta: new Map()
+    meta: new Map(),
+    cache: new Map(),
+    pendingActions: new Map()
   };
 
   return {
@@ -47,6 +49,10 @@ function getKeyField(storeName) {
       return "clientOperationId";
     case "meta":
       return "key";
+    case "cache":
+      return "cacheKey";
+    case "pendingActions":
+      return "actionId";
     default:
       throw new Error(`Unknown store: ${storeName}`);
   }
@@ -87,6 +93,12 @@ function openIndexedDb() {
       }
       if (!db.objectStoreNames.contains("meta")) {
         db.createObjectStore("meta", { keyPath: "key" });
+      }
+      if (!db.objectStoreNames.contains("cache")) {
+        db.createObjectStore("cache", { keyPath: "cacheKey" });
+      }
+      if (!db.objectStoreNames.contains("pendingActions")) {
+        db.createObjectStore("pendingActions", { keyPath: "actionId" });
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -151,6 +163,12 @@ export function createLocalDb(customBackend = null) {
         ) || null
       );
     },
+    async getAllActivities(userId = null) {
+      const all = await getAll("activities");
+      return all
+        .filter((a) => !a.deletedAt && (userId == null || a.userId == null || a.userId === userId))
+        .sort((a, b) => (a.activityDate || "").localeCompare(b.activityDate || "") || (a.startTime || "").localeCompare(b.startTime || ""));
+    },
     async getActivitiesByDate(isoDate, userId = null) {
       const all = await getAll("activities");
       return all
@@ -182,6 +200,12 @@ export function createLocalDb(customBackend = null) {
     },
     async saveNote(note) {
       return put("notes", note);
+    },
+    async getAllNotes(userId = null) {
+      const all = await getAll("notes");
+      return all
+        .filter((n) => !n.deletedAt && (userId == null || n.userId == null || n.userId === userId))
+        .sort((a, b) => (b.updatedAt || b.createdAt || "").localeCompare(a.updatedAt || a.createdAt || ""));
     },
     async getNotesForActivity(activityUuid, activityId = null) {
       const all = await getAll("notes");
@@ -222,6 +246,23 @@ export function createLocalDb(customBackend = null) {
     },
     async removeQueueItem(clientOperationId) {
       return remove("syncQueue", clientOperationId);
+    },
+    async enqueuePendingAction(action) {
+      return put("pendingActions", action);
+    },
+    async getPendingActions() {
+      const all = await getAll("pendingActions");
+      return all.sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || ""));
+    },
+    async removePendingAction(actionId) {
+      return remove("pendingActions", actionId);
+    },
+    async setCache(cacheKey, value) {
+      return put("cache", { cacheKey, value, updatedAt: Date.now() });
+    },
+    async getCache(cacheKey) {
+      const row = await get("cache", cacheKey);
+      return row ? row.value : null;
     },
     async setMeta(key, value) {
       return put("meta", { key, value });

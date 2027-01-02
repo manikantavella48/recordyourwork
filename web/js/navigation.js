@@ -1,4 +1,12 @@
-import { apiRequest, clearSession, ensureAuthenticated, getCachedUser, setSession } from "../services/api.js";
+import {
+  apiRequest,
+  clearSession,
+  ensureAuthenticated,
+  getCachedUser,
+  registerServiceWorker,
+  setSession
+} from "../services/api.js";
+import { listCategories } from "../services/activity-api.js";
 import { fetchNotifications, markNotificationDelivered } from "../services/notifications-api.js";
 import { localDb } from "../storage/local-db.js";
 import { syncEngine } from "../storage/sync-queue.js";
@@ -35,6 +43,9 @@ const NAV_ITEMS = [
 ];
 
 let shellListenersBound = false;
+let cloudSyncing = false;
+let cloudReachable = true;
+let retryTimerId = null;
 
 export function applyTheme(theme) {
   const root = document.documentElement;
@@ -91,7 +102,7 @@ function ensureFooterMounted() {
   footer.className = "app-footer";
   footer.innerHTML = `
     <span><strong>RecordYourWork</strong> · Smart Daily Planner &amp; Hourly Productivity Tracker</span>
-    <span>Offline-First IndexedDB &amp; Cloud Sync</span>
+    <span>Local-First Instant App &amp; Background Cloud Sync</span>
   `;
   mainArea.appendChild(footer);
 }
@@ -102,7 +113,10 @@ export async function initAppShell(activeNavId) {
   if (!user) return null;
 
   applyTheme(user.theme || "LIGHT");
-  await localDb.setMeta("currentUser", user);
+  void localDb.setMeta("currentUser", user).catch(() => null);
+  if (user.userId != null) {
+    void localDb.setMeta("lastUserId", user.userId).catch(() => null);
+  }
 
   const sidebar = document.getElementById("appSidebar");
   const alreadyMounted = sidebar && sidebar.dataset.mounted === "true";
@@ -191,12 +205,14 @@ export async function initAppShell(activeNavId) {
         const nextTheme = currentDark ? "LIGHT" : "DARK";
         applyTheme(nextTheme);
         quickThemeBtn.textContent = nextTheme === "DARK" ? "Light Mode" : "Dark Mode";
-        try {
-          const updated = await apiRequest("/api/users/me", { method: "PUT", body: { theme: nextTheme } });
-          setSession({ user: updated });
-        } catch {
-          // Offline theme switch still applies locally
-        }
+        const current = getCachedUser() || user;
+        const optimisticUser = { ...current, theme: nextTheme };
+        setSession({ user: optimisticUser });
+        await syncEngine.enqueueAction({
+          actionType: "USER_PROFILE_UPDATE",
+          dedupeKey: "user-profile-theme",
+          payload: { theme: nextTheme }
+        });
       });
     }
 
@@ -204,17 +220,21 @@ export async function initAppShell(activeNavId) {
     if (logoutBtn) {
       logoutBtn.addEventListener("click", async () => {
         try {
-          await apiRequest("/api/auth/logout", { method: "POST", body: {} });
+          await apiRequest("/api/auth/logout", { method: "POST", body: {}, timeoutMs: 4000 });
         } catch {
           // Clear local session regardless of connectivity
         }
-        clearSession();
+        clearSession({ clearPersistent: true });
         window.location.href = "/pages/login.html";
       });
     }
 
-    setupSyncBadge();
-    checkHourlyNotifications(user);
+    window.addEventListener("ryw:auth-expired", () => {
+      window.location.href = "/pages/login.html";
+    });
+
+    setupSyncBadge(user);
+    void checkHourlyNotifications(user);
     initSeamlessRouter();
   }
 
@@ -225,6 +245,7 @@ async function checkHourlyNotifications(user) {
   if (user.notificationEnabled === false || !navigator.onLine) return;
   try {
     const summary = await fetchNotifications(0, 5);
+    await localDb.setCache(`notifications:${user.userId}`, summary);
     const badge = document.getElementById("notifNavBadge");
     if (badge) {
       if (summary.unreadCount > 0) {
@@ -242,24 +263,47 @@ async function checkHourlyNotifications(user) {
       await markNotificationDelivered(n.notificationId).catch(() => null);
     }
   } catch {
-    // Ignore when offline
+    // Ignore when offline or server waking
   }
 }
 
-async function setupSyncBadge() {
-  const pill = document.getElementById("syncStatusPill");
+async function warmCategoriesInBackground() {
+  try {
+    const cats = await listCategories();
+    if (Array.isArray(cats) && cats.length > 0) {
+      await localDb.saveCategories(cats);
+    }
+  } catch {
+    // Keep cached categories
+  }
+}
+
+async function setupSyncBadge(user) {
   const updatePill = async () => {
+    const pill = document.getElementById("syncStatusPill");
     if (!pill) return;
     const online = navigator.onLine;
     const summary = await syncEngine.getSyncSummary();
     if (!online) {
-      pill.textContent = `Offline (${summary.totalQueued} queued)`;
+      pill.textContent = summary.totalQueued > 0
+        ? `Offline · ${summary.totalQueued} queued`
+        : "Offline · Local Ready";
       pill.className = "badge badge-warning";
     } else if (summary.conflictCount > 0) {
       pill.textContent = `${summary.conflictCount} Sync Conflict(s)`;
       pill.className = "badge badge-danger";
+    } else if (cloudSyncing) {
+      pill.textContent = summary.totalQueued > 0
+        ? `Syncing ${summary.totalQueued} item(s)...`
+        : "Syncing cloud...";
+      pill.className = "badge badge-info";
+    } else if (!cloudReachable) {
+      pill.textContent = summary.totalQueued > 0
+        ? `Cloud waking · ${summary.totalQueued} queued`
+        : "Cloud waking · Local Ready";
+      pill.className = "badge badge-warning";
     } else if (summary.pendingCount + summary.failedCount > 0) {
-      pill.textContent = `Syncing ${summary.pendingCount + summary.failedCount} item(s)...`;
+      pill.textContent = `Queued (${summary.pendingCount + summary.failedCount})`;
       pill.className = "badge badge-info";
     } else {
       pill.textContent = "Online · Synced";
@@ -267,21 +311,79 @@ async function setupSyncBadge() {
     }
   };
 
-  await updatePill();
-  window.addEventListener("online", async () => {
-    await syncEngine.flushSyncQueue({ forceRetry: true });
-    await syncEngine.pullServerChanges().catch(() => null);
+  async function runBackgroundSync({ forceRetry = true } = {}) {
+    if (!navigator.onLine) {
+      cloudSyncing = false;
+      await updatePill();
+      return;
+    }
+    cloudSyncing = true;
     await updatePill();
-  });
-  window.addEventListener("offline", updatePill);
-  setInterval(updatePill, 15000);
-}
-
-function registerServiceWorker() {
-  if (
-    "serviceWorker" in navigator &&
-    (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")
-  ) {
-    navigator.serviceWorker.register("/service-worker.js").catch(() => undefined);
+    try {
+      const res = await syncEngine.triggerBackgroundSync({ forceRetry });
+      const summary = await syncEngine.getSyncSummary();
+      const hadPull = Boolean(res && res.pulled);
+      cloudReachable = hadPull || summary.failedCount === 0;
+      if (hadPull) {
+        void warmCategoriesInBackground();
+      }
+      if (!cloudReachable) {
+        scheduleRetry();
+      }
+    } catch {
+      cloudReachable = false;
+      scheduleRetry();
+    } finally {
+      cloudSyncing = false;
+      await updatePill();
+    }
   }
+
+  function scheduleRetry() {
+    clearTimeout(retryTimerId);
+    if (!navigator.onLine) return;
+    retryTimerId = setTimeout(() => {
+      if (navigator.onLine && document.visibilityState === "visible") {
+        void runBackgroundSync({ forceRetry: true });
+      }
+    }, 12000);
+  }
+
+  await updatePill();
+  // Kick off background sync immediately without blocking page load
+  void runBackgroundSync({ forceRetry: true });
+
+  window.addEventListener("ryw:sync-status", (e) => {
+    if (e.detail?.state === "syncing") {
+      cloudSyncing = true;
+    } else if (e.detail?.state === "idle") {
+      cloudSyncing = false;
+      cloudReachable = Boolean(e.detail?.pulled) || e.detail?.failed === 0;
+    }
+    void updatePill();
+  });
+
+  window.addEventListener("online", () => {
+    cloudReachable = true;
+    void runBackgroundSync({ forceRetry: true });
+    void checkHourlyNotifications(getCachedUser() || user);
+  });
+
+  window.addEventListener("offline", () => {
+    clearTimeout(retryTimerId);
+    cloudSyncing = false;
+    void updatePill();
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && navigator.onLine) {
+      void runBackgroundSync({ forceRetry: true });
+    }
+  });
+
+  setInterval(() => {
+    if (document.visibilityState === "visible" && navigator.onLine) {
+      void runBackgroundSync({ forceRetry: false });
+    }
+  }, 45000);
 }

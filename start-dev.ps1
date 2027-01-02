@@ -17,7 +17,7 @@ if (-not (Test-Path $JarPath)) {
 }
 
 Write-Host "Starting RecordYourWork Backend ($Profile profile) on http://localhost:$ApiPort ..."
-$backendProc = Start-Process -FilePath $JavaExe -ArgumentList "-jar", $JarPath, "--spring.profiles.active=$Profile", "--server.port=$ApiPort" -PassThru -NoNewWindow
+$backendProc = Start-Process -FilePath $JavaExe -ArgumentList "-jar", "`"$JarPath`"", "--spring.profiles.active=$Profile", "--server.port=$ApiPort" -PassThru -NoNewWindow
 
 try {
     $env:WEB_PORT = "$WebPort"

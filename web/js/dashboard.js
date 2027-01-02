@@ -5,7 +5,8 @@ import { formatStatusBadge } from "./activity-status.js";
 import { formatDateInZone, getCurrentHourInZone } from "./calendar.js";
 import { startLiveClock } from "./clock.js";
 import { initAppShell } from "./navigation.js";
-import { getSkeletonHtml, registerPageCleanup } from "./router.js";
+import { mergeActivities } from "./offline-analytics.js";
+import { registerPageCleanup } from "./router.js";
 import { escapeHtml } from "./validation.js";
 
 const PROMPTS = [
@@ -33,8 +34,16 @@ export async function initDashboardPage() {
 
   wireQuickTemplates(tz, hour);
   initFocusSprintStudio(user, tz);
+
+  const onSyncUpdated = () => {
+    void renderLocalDashboard(user);
+  };
+  window.addEventListener("ryw:data-synced", onSyncUpdated);
+  registerPageCleanup(() => window.removeEventListener("ryw:data-synced", onSyncUpdated));
+
   const stopClock = startLiveClock("liveClockBadge", tz, () => loadDashboard(user));
   registerPageCleanup(stopClock);
+
   await loadDashboard(user);
 }
 
@@ -59,47 +68,69 @@ function wireQuickTemplates(tz, hour) {
   }
 }
 
+async function renderLocalDashboard(user) {
+  const tz = user.timezone || "Asia/Kolkata";
+  const todayIso = formatDateInZone(new Date(), tz);
+  const currentHour = getCurrentHourInZone(new Date(), tz);
+  const activities = await localDb.getActivitiesByDate(todayIso, user.userId);
+
+  const avg = activities.length
+    ? activities.reduce((s, a) => s + Number(a.completionPercentage || 0), 0) / activities.length
+    : 0;
+  const summary = {
+    totalActivities: activities.length,
+    completedCount: activities.filter((a) => a.status === "COMPLETED").length,
+    notStartedCount: activities.filter((a) => a.status === "NOT_STARTED").length,
+    inProgressCount: activities.filter((a) => a.status === "IN_PROGRESS").length,
+    partiallyCompletedCount: activities.filter((a) => a.status === "PARTIALLY_COMPLETED").length,
+    totalPlannedMinutes: activities.reduce((acc, a) => acc + Number(a.plannedDurationMinutes || 60), 0),
+    averageCompletionPercentage: avg
+  };
+
+  paintDashboard(activities, summary, todayIso, currentHour, !navigator.onLine);
+}
+
 async function loadDashboard(user) {
   const tz = user.timezone || "Asia/Kolkata";
   const todayIso = formatDateInZone(new Date(), tz);
   const currentHour = getCurrentHourInZone(new Date(), tz);
 
-  const initialCurrentBox = document.getElementById("currentHourBox");
-  const initialUpcomingBox = document.getElementById("upcomingList");
-  if (initialCurrentBox && initialCurrentBox.children.length === 0) {
-    initialCurrentBox.innerHTML = getSkeletonHtml("list");
-  }
-  if (initialUpcomingBox && initialUpcomingBox.children.length === 0) {
-    initialUpcomingBox.innerHTML = getSkeletonHtml("list");
+  // 1. Instant local-first render from IndexedDB (never blocks on Render cold start or offline!)
+  await renderLocalDashboard(user);
+
+  if (!navigator.onLine) {
+    return;
   }
 
-  let activities = [];
-  let summary = null;
-  let fromOfflineCache = false;
+  // 2. Smooth background refresh when online
+  void (async () => {
+    try {
+      await syncEngine.flushSyncQueue().catch(() => null);
+      const plan = await fetchTodayPlan();
+      const serverActivities = plan.activities || [];
+      const queue = (await syncEngine.getSyncSummary()).items;
+      const dirtyUuids = new Set(queue.map((i) => i.recordUuid));
 
-  try {
-    await syncEngine.flushSyncQueue().catch(() => null);
-    const plan = await fetchTodayPlan();
-    activities = plan.activities || [];
-    summary = plan.summary;
-    for (const act of activities) {
-      await localDb.saveActivity({ ...act, syncState: "SYNCED" });
+      for (const act of serverActivities) {
+        if (!dirtyUuids.has(act.activityUuid)) {
+          await localDb.saveActivity({ ...act, syncState: "SYNCED" });
+        }
+      }
+
+      const localActivities = await localDb.getActivitiesByDate(todayIso, user.userId);
+      const merged = mergeActivities(serverActivities, localActivities);
+      paintDashboard(merged, plan.summary, todayIso, currentHour, false);
+    } catch {
+      // Keep local dashboard visible silently without blocking
+      const offlineBanner = document.getElementById("offlineNotice");
+      if (offlineBanner) {
+        offlineBanner.classList.toggle("hidden", navigator.onLine !== false);
+      }
     }
-  } catch {
-    fromOfflineCache = true;
-    activities = await localDb.getActivitiesByDate(todayIso, user.userId);
-    const avg = activities.length
-      ? activities.reduce((s, a) => s + Number(a.completionPercentage || 0), 0) / activities.length
-      : 0;
-    summary = {
-      totalActivities: activities.length,
-      completedCount: activities.filter((a) => a.status === "COMPLETED").length,
-      notStartedCount: activities.filter((a) => a.status === "NOT_STARTED" || a.status === "IN_PROGRESS").length,
-      totalPlannedMinutes: activities.reduce((acc, a) => acc + (a.plannedDurationMinutes || 0), 0),
-      averageCompletionPercentage: avg
-    };
-  }
+  })();
+}
 
+function paintDashboard(activities, summary, todayIso, currentHour, showOfflineBanner) {
   const pendingCount =
     (summary.notStartedCount || 0) +
     (summary.inProgressCount || 0) +
@@ -122,7 +153,7 @@ async function loadDashboard(user) {
 
   const offlineBanner = document.getElementById("offlineNotice");
   if (offlineBanner) {
-    offlineBanner.classList.toggle("hidden", !fromOfflineCache);
+    offlineBanner.classList.toggle("hidden", !showOfflineBanner);
   }
 
   const nowStr = `${String(currentHour).padStart(2, "0")}:00`;
@@ -273,10 +304,10 @@ function initFocusSprintStudio(user, tz) {
           completionPercentage: 100,
           remarks: `Logged via Focus Sprint Studio (${mins} min)`
         },
-        { isEdit: false, userId: user.userId }
+        { isEdit: false, userId: user.userId, backgroundSync: true }
       );
       if (statusEl) statusEl.textContent = "Sprint logged to today's timetable!";
-      await loadDashboard(user);
+      await renderLocalDashboard(user);
     } catch (err) {
       if (statusEl) statusEl.textContent = err.message;
     }

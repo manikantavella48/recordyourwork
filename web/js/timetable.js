@@ -1,5 +1,5 @@
-import { searchActivities, updateActivityStatus } from "../services/activity-api.js";
-import { copyPlanToDate, fetchPlanForDate, updatePlanNotes } from "../services/planner-api.js";
+import { searchActivities } from "../services/activity-api.js";
+import { copyPlanToDate, fetchPlanForDate } from "../services/planner-api.js";
 import { localDb } from "../storage/local-db.js";
 import { syncEngine } from "../storage/sync-queue.js";
 import { formatStatusBadge } from "./activity-status.js";
@@ -7,7 +7,8 @@ import { buildFallbackHourlySlots, formatDateInZone, formatReadableDate } from "
 import { startLiveClock } from "./clock.js";
 import { bindDateNavigation } from "./date-navigation.js";
 import { initAppShell } from "./navigation.js";
-import { getSkeletonHtml, registerPageCleanup } from "./router.js";
+import { mergeActivities } from "./offline-analytics.js";
+import { registerPageCleanup } from "./router.js";
 import { escapeHtml } from "./validation.js";
 
 export async function initDailyPlannerPage() {
@@ -17,9 +18,16 @@ export async function initDailyPlannerPage() {
   const tz = user.timezone || "Asia/Kolkata";
   const urlParams = new URLSearchParams(window.location.search);
   let selectedDate = urlParams.get("date") || formatDateInZone(new Date(), tz);
+  let renderSeq = 0;
 
   const stopClock = startLiveClock("liveClockBadge", tz, () => renderPlan());
   registerPageCleanup(stopClock);
+
+  const onSyncUpdated = () => {
+    void renderLocalOnly(selectedDate);
+  };
+  window.addEventListener("ryw:data-synced", onSyncUpdated);
+  registerPageCleanup(() => window.removeEventListener("ryw:data-synced", onSyncUpdated));
 
   bindDateNavigation({
     getCurrentDate: () => selectedDate,
@@ -29,7 +37,7 @@ export async function initDailyPlannerPage() {
       const url = new URL(window.location.href);
       url.searchParams.set("date", selectedDate);
       window.history.replaceState({ ...(window.history.state || {}), url: url.href }, "", url);
-      renderPlan();
+      void renderPlan();
     }
   });
 
@@ -38,7 +46,7 @@ export async function initDailyPlannerPage() {
   if (searchForm) {
     searchForm.addEventListener("submit", (e) => {
       e.preventDefault();
-      runSearch(user);
+      void runSearch(user);
     });
   }
   if (clearSearchBtn) {
@@ -58,6 +66,31 @@ export async function initDailyPlannerPage() {
       const copyAlert = document.getElementById("copyPlanAlert");
       copyAlert.classList.add("hidden");
       try {
+        if (!navigator.onLine) {
+          const sourceList = await localDb.getActivitiesByDate(selectedDate, user.userId);
+          for (const act of sourceList) {
+            await syncEngine.saveActivityOfflineFirst(
+              {
+                title: act.title,
+                description: act.description || "",
+                activityDate: targetDate,
+                startTime: act.startTime,
+                endTime: act.endTime,
+                categoryId: act.categoryId || null,
+                priority: act.priority || "MEDIUM",
+                status: "NOT_STARTED",
+                completionPercentage: 0,
+                remarks: act.remarks || ""
+              },
+              { isEdit: false, userId: user.userId, backgroundSync: true }
+            );
+          }
+          copyAlert.textContent = `Copied ${sourceList.length} activities offline to ${targetDate}. Will sync automatically.`;
+          copyAlert.className = "alert alert-success";
+          selectedDate = targetDate;
+          await renderPlan();
+          return;
+        }
         const res = await copyPlanToDate(selectedDate, targetDate);
         copyAlert.textContent = `Copied ${res.copiedCount} activities to ${res.targetDate}.`;
         copyAlert.className = "alert alert-success";
@@ -77,61 +110,122 @@ export async function initDailyPlannerPage() {
       const dailyGoal = document.getElementById("dailyGoalInput").value.trim();
       const dayNotes = document.getElementById("dayNotesInput").value.trim();
       const msgEl = document.getElementById("planNotesSavedMsg");
-      try {
-        await updatePlanNotes(selectedDate, { dailyGoal, dayNotes });
-        if (msgEl) msgEl.textContent = "Saved!";
-      } catch (err) {
-        if (msgEl) msgEl.textContent = err.message;
+      const planKey = `plan:${user.userId}:${selectedDate}`;
+      const existingCached = (await localDb.getCache(planKey)) || {};
+      await localDb.setCache(planKey, { ...existingCached, dailyGoal, dayNotes });
+      await syncEngine.enqueueAction(
+        {
+          actionType: "PLAN_NOTES",
+          dedupeKey: planKey,
+          isoDate: selectedDate,
+          payload: { dailyGoal, dayNotes }
+        },
+        { backgroundSync: true }
+      );
+      if (msgEl) {
+        msgEl.textContent = navigator.onLine ? "Saved!" : "Saved locally (will sync online)";
       }
     });
   }
 
   await renderPlan();
 
+  async function renderLocalOnly(targetDate) {
+    const todayIso = formatDateInZone(new Date(), tz);
+    const planKey = `plan:${user.userId}:${targetDate}`;
+    const [localActivities, cachedPlan] = await Promise.all([
+      localDb.getActivitiesByDate(targetDate, user.userId),
+      localDb.getCache(planKey)
+    ]);
+    const slots = cachedPlan?.hourlySlots || buildFallbackHourlySlots(targetDate, tz);
+    paintPlanUi({
+      targetDate,
+      todayIso,
+      activities: localActivities,
+      slots,
+      dailyGoal: cachedPlan?.dailyGoal || "",
+      dayNotes: cachedPlan?.dayNotes || "",
+      offlineMode: !navigator.onLine
+    });
+  }
+
   async function renderPlan() {
+    const seq = ++renderSeq;
+    const targetDate = selectedDate;
+
     const picker = document.getElementById("datePickerInput");
-    if (picker) picker.value = selectedDate;
+    if (picker) picker.value = targetDate;
 
     const addBtn = document.getElementById("addActivityTopBtn");
     if (addBtn) {
-      addBtn.href = `/pages/add-activity.html?date=${encodeURIComponent(selectedDate)}`;
+      addBtn.href = `/pages/add-activity.html?date=${encodeURIComponent(targetDate)}`;
     }
 
-    const todayIso = formatDateInZone(new Date(), tz);
-    const gridEl = document.getElementById("timetableGrid");
-    if (gridEl && gridEl.children.length === 0) {
-      gridEl.innerHTML = getSkeletonHtml("cards");
-    }
-    let planData = null;
-    let offlineMode = false;
+    // 1. Instant local-first render from IndexedDB
+    await renderLocalOnly(targetDate);
 
-    try {
-      await syncEngine.flushSyncQueue().catch(() => null);
-      planData = await fetchPlanForDate(selectedDate);
-      for (const act of planData.activities || []) {
-        const pendingOp = (await syncEngine.getSyncSummary()).items.find(
-          (i) => i.recordUuid === act.activityUuid
-        );
-        if (!pendingOp) {
-          await localDb.saveActivity({ ...act, syncState: "SYNCED" });
+    if (!navigator.onLine) {
+      return;
+    }
+
+    // 2. Smooth background refresh from cloud
+    void (async () => {
+      try {
+        await syncEngine.flushSyncQueue().catch(() => null);
+        const planData = await fetchPlanForDate(targetDate);
+        if (seq !== renderSeq || targetDate !== selectedDate) return;
+
+        const queue = (await syncEngine.getSyncSummary()).items;
+        const dirtyUuids = new Set(queue.map((i) => i.recordUuid));
+        for (const act of planData.activities || []) {
+          if (!dirtyUuids.has(act.activityUuid)) {
+            await localDb.saveActivity({ ...act, syncState: "SYNCED" });
+          }
         }
+
+        const planKey = `plan:${user.userId}:${targetDate}`;
+        const pendingActions = await localDb.getPendingActions();
+        const hasPendingPlanNotes = pendingActions.some((a) => a.dedupeKey === planKey);
+        const prevCachedPlan = await localDb.getCache(planKey);
+
+        const effectiveGoal = hasPendingPlanNotes ? (prevCachedPlan?.dailyGoal ?? "") : (planData?.dailyGoal || "");
+        const effectiveNotes = hasPendingPlanNotes ? (prevCachedPlan?.dayNotes ?? "") : (planData?.dayNotes || "");
+
+        await localDb.setCache(planKey, {
+          dailyGoal: effectiveGoal,
+          dayNotes: effectiveNotes,
+          hourlySlots: planData?.hourlySlots || null
+        });
+
+        const localActivities = await localDb.getActivitiesByDate(targetDate, user.userId);
+        const mergedActivities = mergeActivities(planData?.activities || [], localActivities);
+        const slots = planData?.hourlySlots || buildFallbackHourlySlots(targetDate, tz);
+        const todayIso = formatDateInZone(new Date(), tz);
+
+        paintPlanUi({
+          targetDate,
+          todayIso,
+          activities: mergedActivities,
+          slots,
+          dailyGoal: effectiveGoal,
+          dayNotes: effectiveNotes,
+          offlineMode: false
+        });
+      } catch {
+        // Keep local plan rendered quietly without blocking
       }
-    } catch {
-      offlineMode = true;
-    }
+    })();
+  }
 
-    const localActivities = await localDb.getActivitiesByDate(selectedDate, user.userId);
-    const mergedActivities = mergeActivities(planData?.activities || [], localActivities);
-    const slots = planData?.hourlySlots || buildFallbackHourlySlots(selectedDate, tz);
-
-    document.getElementById("selectedDateHeading").textContent = formatReadableDate(selectedDate);
-    document.getElementById("selectedDateIso").textContent = selectedDate;
+  function paintPlanUi({ targetDate, todayIso, activities, slots, dailyGoal, dayNotes, offlineMode }) {
+    document.getElementById("selectedDateHeading").textContent = formatReadableDate(targetDate);
+    document.getElementById("selectedDateIso").textContent = targetDate;
 
     const dayTypeBadge = document.getElementById("dayTypeBadge");
-    if (selectedDate === todayIso) {
+    if (targetDate === todayIso) {
       dayTypeBadge.textContent = "Today";
       dayTypeBadge.className = "badge badge-info";
-    } else if (selectedDate < todayIso) {
+    } else if (targetDate < todayIso) {
       dayTypeBadge.textContent = "Historical Record";
       dayTypeBadge.className = "badge badge-warning";
     } else {
@@ -142,14 +236,12 @@ export async function initDailyPlannerPage() {
     document.getElementById("offlineNotice")?.classList.toggle("hidden", !offlineMode);
     const goalInput = document.getElementById("dailyGoalInput");
     const notesInput = document.getElementById("dayNotesInput");
-    if (goalInput) goalInput.value = planData?.dailyGoal || "";
-    if (notesInput) notesInput.value = planData?.dayNotes || "";
-    const msgEl = document.getElementById("planNotesSavedMsg");
-    if (msgEl) msgEl.textContent = "";
+    if (goalInput && document.activeElement !== goalInput) goalInput.value = dailyGoal;
+    if (notesInput && document.activeElement !== notesInput) notesInput.value = dayNotes;
 
-    await renderConflictsPanel(renderPlan);
-    renderPlannerDayStrip(slots, mergedActivities);
-    renderTimetableGrid(slots, mergedActivities, selectedDate, renderPlan);
+    void renderConflictsPanel(renderPlan);
+    renderPlannerDayStrip(slots, activities);
+    renderTimetableGrid(slots, activities, targetDate, user.userId, () => renderLocalOnly(targetDate));
   }
 }
 
@@ -171,24 +263,7 @@ function renderPlannerDayStrip(slots, activities) {
     .join("");
 }
 
-function mergeActivities(serverActivities, localActivities) {
-  const byUuid = new Map();
-  for (const act of serverActivities) {
-    byUuid.set(act.activityUuid, act);
-  }
-  for (const localAct of localActivities) {
-    if (localAct.deletedAt) {
-      byUuid.delete(localAct.activityUuid);
-    } else if (!byUuid.has(localAct.activityUuid) || localAct.syncState !== "SYNCED") {
-      byUuid.set(localAct.activityUuid, localAct);
-    }
-  }
-  return Array.from(byUuid.values()).sort((a, b) =>
-    (a.startTime || "").localeCompare(b.startTime || "")
-  );
-}
-
-function renderTimetableGrid(slots, activities, selectedDate, onRefresh) {
+function renderTimetableGrid(slots, activities, selectedDate, userId, onLocalRefresh) {
   const grid = document.getElementById("timetableGrid");
   if (!grid) return;
 
@@ -230,21 +305,11 @@ function renderTimetableGrid(slots, activities, selectedDate, onRefresh) {
       const uuid = btn.getAttribute("data-quick-complete");
       const act = activities.find((a) => a.activityUuid === uuid);
       if (!act) return;
-      if (act.activityId != null && navigator.onLine) {
-        const updated = await updateActivityStatus(act.activityId, {
-          status: "COMPLETED",
-          completionPercentage: 100,
-          remarks: act.remarks || null,
-          version: act.version
-        });
-        await localDb.saveActivity({ ...updated, syncState: "SYNCED" });
-      } else {
-        await syncEngine.saveActivityOfflineFirst(
-          { ...act, status: "COMPLETED", completionPercentage: 100 },
-          { isEdit: true, userId: act.userId }
-        );
-      }
-      if (onRefresh) await onRefresh();
+      await syncEngine.saveActivityOfflineFirst(
+        { ...act, status: "COMPLETED", completionPercentage: 100 },
+        { isEdit: true, userId: act.userId ?? userId, backgroundSync: true }
+      );
+      if (onLocalRefresh) await onLocalRefresh();
     });
   });
 }
@@ -341,14 +406,22 @@ async function runSearch(user) {
   const container = document.getElementById("searchResultsList");
   section.classList.remove("hidden");
 
-  let items = [];
+  // Instant local search first
+  const localItems = await localDb.searchLocalActivities(q, from, to, user.userId);
+  paintSearchResults(container, localItems);
+
+  if (!navigator.onLine) return;
+
   try {
     const page = await searchActivities({ q, from, to, page: 0, size: 30 });
-    items = page.content || [];
+    const serverItems = page.content || [];
+    paintSearchResults(container, serverItems.length >= localItems.length ? serverItems : localItems);
   } catch {
-    items = await localDb.searchLocalActivities(q, from, to, user.userId);
+    // Keep local search results
   }
+}
 
+function paintSearchResults(container, items) {
   if (items.length === 0) {
     container.innerHTML = `<p style="color:var(--color-muted);margin:0;">No matching activities found.</p>`;
     return;

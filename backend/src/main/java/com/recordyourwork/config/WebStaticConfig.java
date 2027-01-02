@@ -2,6 +2,7 @@ package com.recordyourwork.config;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.TimeUnit;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.CacheControl;
@@ -58,10 +59,14 @@ public class WebStaticConfig implements WebMvcConfigurer {
                 .addResourceLocations(rootUri + "pages/")
                 .setCacheControl(CacheControl.noCache());
 
-        for (String folder : new String[]{"css", "js", "services", "storage", "assets"}) {
+        for (String folder : new String[]{"css", "js", "services", "storage"}) {
             registry.addResourceHandler("/" + folder + "/**")
                     .addResourceLocations(rootUri + folder + "/")
                     .setCacheControl(CacheControl.noCache());
         }
+
+        registry.addResourceHandler("/assets/**")
+                .addResourceLocations(rootUri + "assets/")
+                .setCacheControl(CacheControl.maxAge(7, TimeUnit.DAYS).cachePublic());
     }
 }
