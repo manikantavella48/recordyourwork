@@ -45,23 +45,47 @@ public class AuditLog {
         return auditId;
     }
 
+    public Long getActorUserId() {
+        return actorUserId;
+    }
+
     public void setActorUserId(Long actorUserId) {
         this.actorUserId = actorUserId;
+    }
+
+    public String getEventType() {
+        return eventType;
     }
 
     public void setEventType(String eventType) {
         this.eventType = eventType;
     }
 
+    public String getTargetType() {
+        return targetType;
+    }
+
     public void setTargetType(String targetType) {
         this.targetType = targetType;
+    }
+
+    public String getTargetId() {
+        return targetId;
     }
 
     public void setTargetId(String targetId) {
         this.targetId = targetId;
     }
 
+    public String getDetails() {
+        return details;
+    }
+
     public void setDetails(String details) {
         this.details = details;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
     }
 }

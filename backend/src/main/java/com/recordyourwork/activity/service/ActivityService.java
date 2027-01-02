@@ -21,6 +21,8 @@ import com.recordyourwork.planner.entity.DailyPlan;
 import com.recordyourwork.planner.service.PlanAnchorService;
 import com.recordyourwork.sync.entity.SyncLog;
 import com.recordyourwork.sync.repository.SyncLogRepository;
+import com.recordyourwork.user.entity.User;
+import com.recordyourwork.user.repository.UserRepository;
 import com.recordyourwork.user.service.UserService;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -48,6 +50,7 @@ public class ActivityService {
     private final PlanAnchorService planAnchorService;
     private final SyncLogRepository syncLogRepository;
     private final UserService userService;
+    private final UserRepository userRepository;
 
     public ActivityService(
             ActivityRepository activityRepository,
@@ -57,7 +60,8 @@ public class ActivityService {
             CategoryService categoryService,
             PlanAnchorService planAnchorService,
             SyncLogRepository syncLogRepository,
-            UserService userService
+            UserService userService,
+            UserRepository userRepository
     ) {
         this.activityRepository = activityRepository;
         this.activityMapper = activityMapper;
@@ -67,6 +71,7 @@ public class ActivityService {
         this.planAnchorService = planAnchorService;
         this.syncLogRepository = syncLogRepository;
         this.userService = userService;
+        this.userRepository = userRepository;
     }
 
     @Transactional
@@ -109,6 +114,7 @@ public class ActivityService {
                         : UUID.randomUUID().toString()
         );
         activity.setUserId(userId);
+        activity.setDepartmentId(userRepository.findById(userId).map(User::getDepartmentId).orElse(null));
         activity.setPlanId(plan.getPlanId());
         activity.setCategoryId(category != null ? category.getCategoryId() : null);
         activity.setTitle(request.title().trim());

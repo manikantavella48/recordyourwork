@@ -15,6 +15,7 @@ RecordYourWork is a multi-user, multi-platform productivity application across *
 - **Phase 8 — Offline & Cloud Sync**: IndexedDB / Room local storage, durable sync queue, idempotency, backoff retries, and conflict resolution.
 - **Phase 9 — Goals & Habits**: Personal target tracking + recurring habits with daily logs and streak calculations.
 - **Phase 10 — Administration & Backup**: `ADMIN`-only overview/user management/audit logs (without exposing private user notes) and personal JSON backup export.
+- **Phase 11 — Role-Based Faculty Work Hour Management System**: Complete institutional ERP RBAC (`ADMIN`, `PRINCIPAL`, `HOD`, `FACULTY`) with department management, single-HOD/faculty history tracking, faculty transfers preserving historical reporting, non-overlapping actual work-hour calculations, role-specific dashboards, and scoped Excel/PDF/CSV reporting.
 
 ## Quick Start
 ```powershell
@@ -22,6 +23,14 @@ RecordYourWork is a multi-user, multi-platform productivity application across *
 powershell -ExecutionPolicy Bypass -File .\start-dev.ps1 -ApiPort 8085 -WebPort 3000
 ```
 Open `http://localhost:3000`.
+
+### Seeded Local Development Accounts (`h2` profile, password: `FacultyPass1!`)
+- **ADMIN**: `admin@recordyourwork.edu`
+- **PRINCIPAL**: `principal@recordyourwork.edu`
+- **HOD (CSE)**: `hod.cse@recordyourwork.edu`
+- **HOD (Data Engineering)**: `hod.de@recordyourwork.edu`
+- **FACULTY (CSE)**: `faculty.cse@recordyourwork.edu`
+- **FACULTY (Data Engineering)**: `faculty.de@recordyourwork.edu`
 
 ## Free Cloud Deployment (GitHub + TiDB Cloud + Render)
 See [CLOUD_DEPLOY.md](./CLOUD_DEPLOY.md) for zero-cost deployment instructions using `render.yaml`, `Dockerfile`, and a forever-free TiDB Cloud Starter database.

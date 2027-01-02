@@ -30,11 +30,15 @@ public class JwtService {
     public String generateAccessToken(UserPrincipal principal) {
         Instant now = Instant.now();
         Instant exp = now.plusMillis(accessExpirationMs);
-        return Jwts.builder()
+        var builder = Jwts.builder()
                 .id(UUID.randomUUID().toString())
                 .subject(principal.getUsername())
                 .claim("uid", principal.getUserId())
-                .claim("role", principal.getRole())
+                .claim("role", principal.getRole());
+        if (principal.getDepartmentId() != null) {
+            builder.claim("deptId", principal.getDepartmentId());
+        }
+        return builder
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(exp))
                 .signWith(signingKey)

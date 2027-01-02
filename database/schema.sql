@@ -1,4 +1,4 @@
--- RecordYourWork Reference MySQL 8 Schema (Phases 1-3 Consolidated)
+-- RecordYourWork Reference MySQL 8 Schema (Phases 1-11 Consolidated ERP Edition)
 -- Authoritative incremental migrations live in backend/src/main/resources/db/migration/
 
 CREATE DATABASE IF NOT EXISTS recordyourwork
@@ -6,17 +6,41 @@ CREATE DATABASE IF NOT EXISTS recordyourwork
   COLLATE utf8mb4_unicode_ci;
 USE recordyourwork;
 
+CREATE TABLE IF NOT EXISTS departments (
+    department_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    department_code VARCHAR(40) NOT NULL UNIQUE,
+    department_name VARCHAR(150) NOT NULL,
+    description TEXT NULL,
+    hod_user_id BIGINT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+    deleted_at DATETIME(3) NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    INDEX idx_department_status (status),
+    INDEX idx_department_hod (hod_user_id)
+);
+
 CREATE TABLE IF NOT EXISTS users (
     user_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    employee_id VARCHAR(60) NULL UNIQUE,
     full_name VARCHAR(120) NOT NULL,
     email VARCHAR(180) NOT NULL UNIQUE,
+    mobile_number VARCHAR(30) NULL,
     password_hash VARCHAR(255) NOT NULL,
-    role VARCHAR(20) NOT NULL DEFAULT 'USER',
+    role VARCHAR(30) NOT NULL DEFAULT 'FACULTY',
+    department_id BIGINT NULL,
+    designation VARCHAR(120) NULL,
+    date_of_joining DATE NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
     email_verified BOOLEAN NOT NULL DEFAULT FALSE,
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    deleted_at DATETIME(3) NULL,
+    INDEX idx_user_role_dept (role, department_id),
+    CONSTRAINT fk_user_department FOREIGN KEY (department_id) REFERENCES departments(department_id) ON DELETE SET NULL
 );
+
+ALTER TABLE departments ADD CONSTRAINT fk_department_hod_user FOREIGN KEY (hod_user_id) REFERENCES users(user_id) ON DELETE SET NULL;
 
 CREATE TABLE IF NOT EXISTS user_settings (
     setting_id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -82,6 +106,7 @@ CREATE TABLE IF NOT EXISTS activities (
     activity_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     activity_uuid VARCHAR(36) NOT NULL UNIQUE,
     user_id BIGINT NOT NULL,
+    department_id BIGINT NULL,
     plan_id BIGINT NULL,
     category_id BIGINT NULL,
     title VARCHAR(200) NOT NULL,
@@ -105,9 +130,11 @@ CREATE TABLE IF NOT EXISTS activities (
     deleted_at DATETIME(3) NULL,
     updated_by BIGINT NULL,
     INDEX idx_activity_user_date (user_id, activity_date),
+    INDEX idx_activity_dept_date (department_id, activity_date),
     INDEX idx_activity_user_status (user_id, status),
     INDEX idx_activity_user_datetime (user_id, start_datetime),
     CONSTRAINT fk_activity_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    CONSTRAINT fk_activity_department FOREIGN KEY (department_id) REFERENCES departments(department_id) ON DELETE SET NULL,
     CONSTRAINT fk_activity_plan FOREIGN KEY (plan_id) REFERENCES daily_plans(plan_id) ON DELETE SET NULL,
     CONSTRAINT fk_activity_category FOREIGN KEY (category_id) REFERENCES categories(category_id) ON DELETE SET NULL
 );
@@ -238,4 +265,57 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     details VARCHAR(500) NULL,
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     INDEX idx_audit_actor (actor_user_id, created_at)
+);
+
+CREATE TABLE IF NOT EXISTS department_hod_history (
+    history_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    department_id BIGINT NOT NULL,
+    hod_user_id BIGINT NOT NULL,
+    assigned_by BIGINT NULL,
+    assigned_from DATETIME(3) NOT NULL,
+    assigned_to DATETIME(3) NULL,
+    remarks VARCHAR(255) NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    INDEX idx_hod_hist_dept (department_id, assigned_from),
+    INDEX idx_hod_hist_user (hod_user_id, assigned_from),
+    CONSTRAINT fk_hod_hist_dept FOREIGN KEY (department_id) REFERENCES departments(department_id) ON DELETE CASCADE,
+    CONSTRAINT fk_hod_hist_user FOREIGN KEY (hod_user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS faculty_department_history (
+    history_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    department_id BIGINT NOT NULL,
+    assigned_by BIGINT NULL,
+    assigned_from DATETIME(3) NOT NULL,
+    assigned_to DATETIME(3) NULL,
+    transfer_reason VARCHAR(255) NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    INDEX idx_fac_hist_user (user_id, assigned_from),
+    INDEX idx_fac_hist_dept (department_id, assigned_from),
+    CONSTRAINT fk_fac_hist_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    CONSTRAINT fk_fac_hist_dept FOREIGN KEY (department_id) REFERENCES departments(department_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS roles (
+    role_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    role_name VARCHAR(30) NOT NULL UNIQUE,
+    description VARCHAR(255) NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+);
+
+CREATE TABLE IF NOT EXISTS permissions (
+    permission_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    permission_key VARCHAR(80) NOT NULL UNIQUE,
+    description VARCHAR(255) NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+);
+
+CREATE TABLE IF NOT EXISTS role_permissions (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    role_id BIGINT NOT NULL,
+    permission_id BIGINT NOT NULL,
+    UNIQUE KEY uq_role_permission (role_id, permission_id),
+    CONSTRAINT fk_rp_role FOREIGN KEY (role_id) REFERENCES roles(role_id) ON DELETE CASCADE,
+    CONSTRAINT fk_rp_permission FOREIGN KEY (permission_id) REFERENCES permissions(permission_id) ON DELETE CASCADE
 );

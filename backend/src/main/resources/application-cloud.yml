@@ -37,3 +37,8 @@ app:
     from-email: ${MAIL_FROM_EMAIL:}
     from-name: ${MAIL_FROM_NAME:RecordYourWork}
     public-url: ${APP_PUBLIC_URL:https://recordyourwork.onrender.com}
+  seed:
+    default-departments: ${SEED_DEFAULT_DEPARTMENTS:true}
+    demo-accounts: false
+    bootstrap-admin-email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    bootstrap-admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}

@@ -89,4 +89,34 @@ public interface ActivityRepository extends JpaRepository<Activity, Long> {
             ORDER BY a.updatedAt ASC
             """)
     List<Activity> findChangedSince(@Param("userId") Long userId, @Param("since") Instant since);
+
+    @Query("""
+            SELECT a FROM Activity a
+            WHERE a.deletedAt IS NULL
+              AND a.activityDate BETWEEN :fromDate AND :toDate
+            ORDER BY a.userId ASC, a.activityDate ASC, a.startTime ASC
+            """)
+    List<Activity> findAllActiveBetween(
+            @Param("fromDate") LocalDate fromDate,
+            @Param("toDate") LocalDate toDate
+    );
+
+    @Query("""
+            SELECT a FROM Activity a
+            WHERE a.deletedAt IS NULL
+              AND a.userId IN :userIds
+              AND a.activityDate BETWEEN :fromDate AND :toDate
+            ORDER BY a.userId ASC, a.activityDate ASC, a.startTime ASC
+            """)
+    List<Activity> findActiveByUsersAndDateBetween(
+            @Param("userIds") List<Long> userIds,
+            @Param("fromDate") LocalDate fromDate,
+            @Param("toDate") LocalDate toDate
+    );
+
+    long countByDepartmentIdAndDeletedAtIsNull(Long departmentId);
+
+    long countByDepartmentId(Long departmentId);
+
+    long countByDeletedAtIsNull();
 }

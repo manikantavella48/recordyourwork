@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Faculty &amp; Department Work-Hour Reports — RecordYourWork</title>
+  <script src="/js/theme-boot.js"></script>
+  <link rel="preload" href="/css/style.css" as="style" />
+  <link rel="modulepreload" href="/js/navigation.js" />
+  <link rel="modulepreload" href="/js/router.js" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/dashboard.css" />
+  <link rel="stylesheet" href="/css/erp.css" />
+  <link rel="stylesheet" href="/css/responsive.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="appSidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="mobile-menu-btn" type="button" aria-label="Open navigation panel">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h12M4 17h16" /></svg>
+          </button>
+          <strong>Work-Hour Analytics &amp; Reports</strong>
+        </div>
+        <div class="topbar-right">
+          <span id="syncStatusPill" class="badge badge-info">Sync</span>
+        </div>
+      </header>
+
+      <main class="content-container">
+        <div id="erpReportAlert" class="alert hidden"></div>
+
+        <section class="card" style="margin-bottom:18px;">
+          <div class="erp-toolbar">
+            <div class="erp-filters">
+              <select id="repScope" class="calendar-picker-input" aria-label="Report scope"></select>
+              <select id="repDepartment" class="calendar-picker-input hidden" aria-label="Select department"></select>
+              <select id="repFaculty" class="calendar-picker-input hidden" aria-label="Select faculty"></select>
+              <select id="repPeriod" class="calendar-picker-input" aria-label="Period">
+                <option value="DAILY">Daily</option>
+                <option value="WEEKLY">Weekly</option>
+                <option value="MONTHLY" selected>Monthly</option>
+                <option value="QUARTERLY">Quarterly</option>
+                <option value="HALF_YEARLY">Half-Yearly</option>
+                <option value="YEARLY">Yearly</option>
+              </select>
+              <input id="repStartDate" type="date" class="calendar-picker-input" aria-label="Start date" />
+              <input id="repEndDate" type="date" class="calendar-picker-input" aria-label="End date" />
+              <button id="repGenerateBtn" type="button" class="btn btn-primary btn-sm">Generate</button>
+            </div>
+            <div class="quick-actions">
+              <button type="button" class="btn btn-secondary btn-sm" data-erp-export="pdf">Export PDF</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-erp-export="excel">Export Excel</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-erp-export="csv">Export CSV</button>
+            </div>
+          </div>
+          <h1 id="erpReportTitle" style="margin:6px 0 4px;font-size:1.3rem;">Work-Hour Report</h1>
+          <p id="erpReportRange" style="margin:0;color:var(--color-muted);font-size:0.86rem;"></p>
+        </section>
+
+        <section class="stats-grid">
+          <div class="stat-card"><div class="stat-label">Total Planned Hours</div><div id="erpRepPlanned" class="stat-value">0.0h</div></div>
+          <div class="stat-card"><div class="stat-label">Total Actual Hours (Non-Overlapping)</div><div id="erpRepActual" class="stat-value">0.0h</div></div>
+          <div class="stat-card"><div class="stat-label">Completed / Partial Hours</div><div id="erpRepCompleted" class="stat-value">0.0h</div></div>
+          <div class="stat-card"><div class="stat-label">Pending / Skipped</div><div id="erpRepPending" class="stat-value">0.0h</div></div>
+        </section>
+
+        <section class="reports-charts-grid" style="margin-bottom:18px;">
+          <div class="card">
+            <h2 style="margin-top:0;font-size:1.1rem;">Planned vs Actual Breakdown</h2>
+            <div id="erpRepBreakdownBox"></div>
+          </div>
+          <div class="card">
+            <h2 style="margin-top:0;font-size:1.1rem;">Work-Hour Trend</h2>
+            <div id="erpRepTrendBox"></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2 id="erpRepDetailHeading" style="margin-top:0;font-size:1.15rem;">Detailed Breakdown</h2>
+          <div id="erpRepTableWrap" class="erp-table-wrap"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script type="module">
+    import { initErpReportsPage } from "/js/erp-reports.js";
+    initErpReportsPage();
+  </script>
+</body>
+</html>

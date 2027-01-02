@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Department Management — RecordYourWork</title>
+  <script src="/js/theme-boot.js"></script>
+  <link rel="preload" href="/css/style.css" as="style" />
+  <link rel="modulepreload" href="/js/navigation.js" />
+  <link rel="modulepreload" href="/js/router.js" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/dashboard.css" />
+  <link rel="stylesheet" href="/css/erp.css" />
+  <link rel="stylesheet" href="/css/responsive.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="appSidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="mobile-menu-btn" type="button" aria-label="Open navigation panel">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h12M4 17h16" /></svg>
+          </button>
+          <strong>Department Management</strong>
+        </div>
+        <div class="topbar-right">
+          <span id="syncStatusPill" class="badge badge-info">Sync</span>
+        </div>
+      </header>
+
+      <main class="content-container">
+        <div id="deptAlert" class="alert hidden"></div>
+
+        <section class="card" style="margin-bottom:18px;">
+          <div class="erp-toolbar">
+            <div>
+              <h1 style="margin:0;font-size:1.3rem;">Academic Departments</h1>
+              <p style="margin:4px 0 0;color:var(--color-muted);font-size:0.88rem;">Create departments, assign/change HODs, view work-hour totals, and safely archive or reassign.</p>
+            </div>
+            <div class="erp-filters">
+              <input id="deptSearchInput" type="search" class="form-control" style="max-width:220px;" placeholder="Search code or name..." />
+              <button id="openAddDeptBtn" type="button" class="btn btn-primary btn-sm">+ Add Department</button>
+            </div>
+          </div>
+
+          <div id="departmentsTableWrap" class="erp-table-wrap"></div>
+        </section>
+
+        <!-- Create / Edit Department Modal -->
+        <div id="deptModalBackdrop" class="erp-modal-backdrop hidden">
+          <div class="erp-modal" role="dialog" aria-modal="true" aria-labelledby="deptModalTitle">
+            <div class="erp-modal-head">
+              <h2 id="deptModalTitle">Add Department</h2>
+              <button type="button" class="btn btn-ghost btn-sm" id="closeDeptModalBtn">Close</button>
+            </div>
+            <form id="deptForm">
+              <input id="deptIdInput" type="hidden" />
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="deptCodeInput">Department Code *</label>
+                  <input id="deptCodeInput" class="form-control" maxlength="40" placeholder="e.g. CSE, DE, ECE" required />
+                </div>
+                <div class="form-group">
+                  <label for="deptStatusInput">Status</label>
+                  <select id="deptStatusInput" class="form-control">
+                    <option value="ACTIVE">Active</option>
+                    <option value="INACTIVE">Inactive</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="deptNameInput">Department Name *</label>
+                <input id="deptNameInput" class="form-control" maxlength="150" placeholder="e.g. Computer Science & Engineering" required />
+              </div>
+              <div class="form-group">
+                <label for="deptDescInput">Description</label>
+                <textarea id="deptDescInput" class="form-control" rows="2"></textarea>
+              </div>
+              <div class="quick-actions">
+                <button type="submit" class="btn btn-primary btn-sm">Save Department</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="cancelDeptModalBtn">Cancel</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Assign / Change HOD Modal -->
+        <div id="hodModalBackdrop" class="erp-modal-backdrop hidden">
+          <div class="erp-modal" role="dialog" aria-modal="true" aria-labelledby="hodModalTitle">
+            <div class="erp-modal-head">
+              <h2 id="hodModalTitle">Assign / Change HOD</h2>
+              <button type="button" class="btn btn-ghost btn-sm" id="closeHodModalBtn">Close</button>
+            </div>
+            <p id="hodModalDeptLabel" style="margin:0 0 12px;color:var(--color-muted);font-size:0.88rem;"></p>
+            <form id="assignHodForm">
+              <input id="hodTargetDeptId" type="hidden" />
+              <div class="form-group">
+                <label for="hodUserSelect">Select HOD Account</label>
+                <select id="hodUserSelect" class="form-control"></select>
+              </div>
+              <div class="form-group">
+                <label for="hodRemarksInput">Assignment Remarks</label>
+                <input id="hodRemarksInput" class="form-control" placeholder="e.g. Academic Year 2026-27 HOD charge" />
+              </div>
+              <label class="checkbox-label" style="margin-bottom:12px;">
+                <input id="hodReassignCheck" type="checkbox" />
+                <span>Reassign automatically if this HOD currently heads another department</span>
+              </label>
+              <div class="quick-actions">
+                <button type="submit" class="btn btn-primary btn-sm">Save HOD Assignment</button>
+              </div>
+            </form>
+            <hr class="divider" />
+            <h3 style="margin:0 0 8px;font-size:1rem;">HOD Assignment History</h3>
+            <div id="hodHistoryBox" style="font-size:0.84rem;"></div>
+          </div>
+        </div>
+
+        <!-- Safe Delete / Archive Confirmation Modal -->
+        <div id="deleteDeptModalBackdrop" class="erp-modal-backdrop hidden">
+          <div class="erp-modal" role="dialog" aria-modal="true" aria-labelledby="deleteDeptModalTitle">
+            <div class="erp-modal-head">
+              <h2 id="deleteDeptModalTitle">Confirm Department Archival / Removal</h2>
+              <button type="button" class="btn btn-ghost btn-sm" id="closeDeleteDeptBtn">Close</button>
+            </div>
+            <div id="deleteDeptWarningBox" class="alert alert-warning" style="margin-bottom:14px;"></div>
+            <form id="deleteDeptForm">
+              <input id="deleteDeptIdInput" type="hidden" />
+              <div id="reassignDeptGroup" class="form-group">
+                <label for="reassignTargetDeptSelect">Reassign Active Faculty To Department</label>
+                <select id="reassignTargetDeptSelect" class="form-control"></select>
+              </div>
+              <div class="quick-actions">
+                <button type="submit" class="btn btn-danger btn-sm">Confirm Archive / Delete</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="cancelDeleteDeptBtn">Cancel</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script type="module">
+    import { initDepartmentsPage } from "/js/departments.js";
+    initDepartmentsPage();
+  </script>
+</body>
+</html>

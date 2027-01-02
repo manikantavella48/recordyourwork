@@ -8,7 +8,7 @@ import {
 } from "../services/api.js";
 import { localDb } from "../storage/local-db.js";
 import { syncEngine } from "../storage/sync-queue.js";
-import { applyTheme, initAppShell } from "./navigation.js";
+import { applyTheme, getHomeRouteForRole, initAppShell, normalizeRole } from "./navigation.js";
 import { registerPageCleanup } from "./router.js";
 import { escapeHtml, showFormFieldErrors, validateEmail, validatePasswordStrength } from "./validation.js";
 
@@ -189,7 +189,7 @@ export function initLoginPage() {
         });
         setSession(auth, { remember: rememberMe });
         await switchLocalUserIfNeeded(auth.user);
-        window.location.href = "/pages/dashboard.html";
+        window.location.href = getHomeRouteForRole(auth.user?.role);
       } catch (err) {
         if (successBanner) successBanner.classList.add("hidden");
         if (errorBanner) {
@@ -256,7 +256,7 @@ export function initRegisterPage() {
         });
         setSession(auth, { remember: true });
         await switchLocalUserIfNeeded(auth.user);
-        window.location.href = "/pages/dashboard.html";
+        window.location.href = getHomeRouteForRole(auth.user?.role);
       } catch (err) {
         if (err.fieldErrors) showFormFieldErrors(err.fieldErrors);
         if (errorBanner) {
@@ -285,9 +285,25 @@ export async function initProfilePage() {
   function renderProfile(profile) {
     document.getElementById("fullName").value = profile.fullName || "";
     document.getElementById("emailDisplay").value = profile.email || "";
+    const mobileEl = document.getElementById("mobileNumber");
+    if (mobileEl) mobileEl.value = profile.mobileNumber || "";
+    const empEl = document.getElementById("employeeIdDisplay");
+    if (empEl) empEl.value = profile.employeeId || "-";
+    const deptEl = document.getElementById("departmentDisplay");
+    if (deptEl) {
+      deptEl.value = profile.departmentCode
+        ? `${profile.departmentCode} — ${profile.departmentName || ""}`
+        : "Not Assigned";
+    }
+    const desigEl = document.getElementById("designationDisplay");
+    if (desigEl) desigEl.value = profile.designation || "-";
+    const dojEl = document.getElementById("dojDisplay");
+    if (dojEl) dojEl.value = profile.dateOfJoining || "-";
+
     if (metaBox) {
+      const role = normalizeRole(profile.role);
       metaBox.innerHTML = `
-        <span class="badge badge-info">Role: ${escapeHtml(profile.role || "USER")}</span>
+        <span class="role-pill ${escapeHtml(role)}">${escapeHtml(role)}</span>
         <span class="badge ${profile.emailVerified ? "badge-success" : "badge-warning"}">
           ${profile.emailVerified ? "Email Verified" : "Email Unverified"}
         </span>
@@ -317,17 +333,18 @@ export async function initProfilePage() {
       e.preventDefault();
       alertBox.classList.add("hidden");
       const fullName = document.getElementById("fullName").value.trim();
+      const mobileNumber = document.getElementById("mobileNumber")?.value.trim() ?? "";
       if (!fullName) {
         showFormFieldErrors({ fullName: "Full name is required." });
         return;
       }
       showFormFieldErrors({});
-      const optimisticUser = { ...(getCachedUser() || user), fullName };
+      const optimisticUser = { ...(getCachedUser() || user), fullName, mobileNumber };
       setSession({ user: optimisticUser });
       await syncEngine.enqueueAction({
         actionType: "USER_PROFILE_UPDATE",
         dedupeKey: "user-profile-name",
-        payload: { fullName }
+        payload: { fullName, mobileNumber }
       });
       alertBox.textContent = navigator.onLine
         ? "Profile updated successfully."

@@ -1,11 +1,13 @@
 import { fetchTodayPlan } from "../services/planner-api.js";
+import { fetchMyWorkHours } from "../services/reports-api.js";
 import { localDb } from "../storage/local-db.js";
 import { syncEngine } from "../storage/sync-queue.js";
 import { formatStatusBadge } from "./activity-status.js";
 import { formatDateInZone, getCurrentHourInZone } from "./calendar.js";
 import { startLiveClock } from "./clock.js";
-import { initAppShell } from "./navigation.js";
-import { mergeActivities } from "./offline-analytics.js";
+import { renderWorkHourTrendSvg } from "./erp-charts.js";
+import { initAppShell, normalizeRole } from "./navigation.js";
+import { buildLocalReport, mergeActivities } from "./offline-analytics.js";
 import { registerPageCleanup } from "./router.js";
 import { escapeHtml } from "./validation.js";
 
@@ -32,6 +34,7 @@ export async function initDashboardPage() {
     inspEl.textContent = `${greeting}! ${PROMPTS[hour % PROMPTS.length]}`;
   }
 
+  paintUserDepartmentSummary(user);
   wireQuickTemplates(tz, hour);
   initFocusSprintStudio(user, tz);
 
@@ -72,7 +75,11 @@ async function renderLocalDashboard(user) {
   const tz = user.timezone || "Asia/Kolkata";
   const todayIso = formatDateInZone(new Date(), tz);
   const currentHour = getCurrentHourInZone(new Date(), tz);
-  const activities = await localDb.getActivitiesByDate(todayIso, user.userId);
+  const [activities, allActivities, categories] = await Promise.all([
+    localDb.getActivitiesByDate(todayIso, user.userId),
+    localDb.getAllActivities(user.userId),
+    localDb.getCategories()
+  ]);
 
   const avg = activities.length
     ? activities.reduce((s, a) => s + Number(a.completionPercentage || 0), 0) / activities.length
@@ -88,6 +95,20 @@ async function renderLocalDashboard(user) {
   };
 
   paintDashboard(activities, summary, todayIso, currentHour, !navigator.onLine);
+
+  const dayRep = buildLocalReport(allActivities, categories, "DAILY", todayIso, tz);
+  const weekRep = buildLocalReport(allActivities, categories, "WEEKLY", todayIso, tz);
+  const monthRep = buildLocalReport(allActivities, categories, "MONTHLY", todayIso, tz);
+  paintWorkHourAnalytics({
+    todayActualHours: dayRep.actualProductiveHours,
+    todayPlannedHours: dayRep.plannedHours,
+    weeklyActualHours: weekRep.actualProductiveHours,
+    weeklyPlannedHours: weekRep.plannedHours,
+    monthlyActualHours: monthRep.actualProductiveHours,
+    monthlyPlannedHours: monthRep.plannedHours,
+    trendPoints: weekRep.trendPoints,
+    activities: allActivities.slice().reverse()
+  });
 }
 
 async function loadDashboard(user) {
@@ -106,7 +127,10 @@ async function loadDashboard(user) {
   void (async () => {
     try {
       await syncEngine.flushSyncQueue().catch(() => null);
-      const plan = await fetchTodayPlan();
+      const [plan, myHours] = await Promise.all([
+        fetchTodayPlan(),
+        fetchMyWorkHours({ period: "MONTHLY", date: todayIso }).catch(() => null)
+      ]);
       const serverActivities = plan.activities || [];
       const queue = (await syncEngine.getSyncSummary()).items;
       const dirtyUuids = new Set(queue.map((i) => i.recordUuid));
@@ -120,6 +144,9 @@ async function loadDashboard(user) {
       const localActivities = await localDb.getActivitiesByDate(todayIso, user.userId);
       const merged = mergeActivities(serverActivities, localActivities);
       paintDashboard(merged, plan.summary, todayIso, currentHour, false);
+      if (myHours) {
+        paintWorkHourAnalytics(myHours);
+      }
     } catch {
       // Keep local dashboard visible silently without blocking
       const offlineBanner = document.getElementById("offlineNotice");
@@ -329,6 +356,56 @@ function renderCompactActivity(a) {
         </div>
       </div>
       <a class="btn btn-secondary btn-sm" href="/pages/activity-details.html?${idParam}">Open</a>
+    </div>
+  `;
+}
+
+function paintUserDepartmentSummary(user) {
+  const role = normalizeRole(user.role);
+  const deptLabel = user.departmentCode
+    ? `${user.departmentCode}${user.departmentName ? " — " + user.departmentName : ""}`
+    : "Unassigned Department";
+  setText("statDeptSummary", deptLabel);
+  setText("statRoleSub", `${role}${user.designation ? " · " + user.designation : ""}${user.employeeId ? " · " + user.employeeId : ""}`);
+}
+
+function paintWorkHourAnalytics(metrics) {
+  setText("statActualHours", `${Number(metrics.todayActualHours || 0).toFixed(1)}h`);
+  setText("statActualSub", `Planned today: ${Number(metrics.todayPlannedHours || 0).toFixed(1)}h`);
+  setText("statWeeklyHours", `${Number(metrics.weeklyActualHours || 0).toFixed(1)}h`);
+  setText("statWeeklySub", `Weekly planned: ${Number(metrics.weeklyPlannedHours || 0).toFixed(1)}h`);
+  setText("statMonthlyHours", `${Number(metrics.monthlyActualHours || 0).toFixed(1)}h`);
+  setText("statMonthlySub", `Monthly planned: ${Number(metrics.monthlyPlannedHours || 0).toFixed(1)}h`);
+
+  renderWorkHourTrendSvg(
+    document.getElementById("facultyPersonalTrendChart"),
+    metrics.trendPoints || [],
+    "Log activities to build your personal progress chart."
+  );
+
+  const historyEl = document.getElementById("facultyHistoryList");
+  if (historyEl) {
+    const recent = (metrics.activities || []).slice(0, 8);
+    if (recent.length === 0) {
+      historyEl.innerHTML = `<p style="color:var(--color-muted);margin:0;">No recent activity history recorded yet.</p>`;
+    } else {
+      historyEl.innerHTML = recent.map(renderHistoryRow).join("");
+    }
+  }
+}
+
+function renderHistoryRow(a) {
+  const idParam = a.activityId != null ? `id=${encodeURIComponent(a.activityId)}` : `uuid=${encodeURIComponent(a.activityUuid)}`;
+  return `
+    <div class="activity-chip" style="margin-bottom:8px;">
+      <div class="activity-chip-main">
+        <a class="activity-chip-title" href="/pages/activity-details.html?${idParam}">${escapeHtml(a.title)}</a>
+        <div class="activity-chip-meta">
+          <span>${escapeHtml(a.activityDate || "")} · ${escapeHtml((a.startTime || "").slice(0, 5))}–${escapeHtml((a.endTime || "").slice(0, 5))}</span>
+          ${formatStatusBadge(a.status)}
+        </div>
+      </div>
+      <a class="btn btn-secondary btn-sm" href="/pages/activity-details.html?${idParam}">View</a>
     </div>
   `;
 }

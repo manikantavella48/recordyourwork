@@ -4,16 +4,16 @@ import {
   fetchAuditLogs,
   updateAdminUserStatus
 } from "../services/admin-api.js";
-import { initAppShell } from "./navigation.js";
+import { initAppShell, normalizeRole } from "./navigation.js";
 import { getSkeletonHtml } from "./router.js";
 import { escapeHtml } from "./validation.js";
 
 export async function initAdminPage() {
-  const user = await initAppShell("admin");
+  const user = await initAppShell("admin", { allowedRoles: ["ADMIN"] });
   if (!user) return;
 
   const alertEl = document.getElementById("adminAlert");
-  if (user.role !== "ADMIN") {
+  if (normalizeRole(user.role) !== "ADMIN") {
     alertEl.textContent = "Administrator role required.";
     alertEl.className = "alert alert-error";
     return;
@@ -32,6 +32,14 @@ export async function initAdminPage() {
       ]);
       document.getElementById("admUsers").textContent = String(overview.totalUsers);
       document.getElementById("admActive").textContent = String(overview.activeUsers);
+      const deptHodEl = document.getElementById("admDeptsHods");
+      if (deptHodEl) {
+        deptHodEl.textContent = `${overview.activeDepartments ?? overview.totalDepartments ?? 0} / ${overview.totalHods ?? 0}`;
+      }
+      const hoursEl = document.getElementById("admWorkHours");
+      if (hoursEl) {
+        hoursEl.textContent = `${Number(overview.totalActualHours || 0).toFixed(1)}h / ${Number(overview.totalPlannedHours || 0).toFixed(1)}h`;
+      }
       document.getElementById("admActivities").textContent = String(overview.totalActivities);
       document.getElementById("admNotifications").textContent = String(overview.totalNotifications);
 

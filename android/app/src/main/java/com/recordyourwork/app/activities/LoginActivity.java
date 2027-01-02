@@ -52,6 +52,9 @@ public class LoginActivity extends AppCompatActivity {
                         String fullName = body.user != null ? body.user.fullName : "User";
                         String tz = body.user != null ? body.user.timezone : "Asia/Kolkata";
                         tm.saveTokens(body.accessToken, body.refreshToken, fullName, tz);
+                        if (body.user != null) {
+                            tm.saveUserContext(body.user.role, body.user.departmentCode, body.user.departmentName);
+                        }
                         runOnUiThread(() -> {
                             startActivity(new Intent(this, MainActivity.class));
                             finish();

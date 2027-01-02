@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Principal Dashboard — RecordYourWork</title>
+  <script src="/js/theme-boot.js"></script>
+  <link rel="preload" href="/css/style.css" as="style" />
+  <link rel="modulepreload" href="/js/navigation.js" />
+  <link rel="modulepreload" href="/js/router.js" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/dashboard.css" />
+  <link rel="stylesheet" href="/css/erp.css" />
+  <link rel="stylesheet" href="/css/responsive.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="appSidebar" class="sidebar"></aside>
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="mobile-menu-btn" type="button" aria-label="Open navigation panel">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h12M4 17h16" /></svg>
+          </button>
+          <strong>Principal Institution Dashboard</strong>
+        </div>
+        <div class="topbar-right">
+          <span id="liveClockBadge" class="live-clock"></span>
+          <span id="syncStatusPill" class="badge badge-info">Sync</span>
+        </div>
+      </header>
+
+      <main class="content-container">
+        <div id="erpDashAlert" class="alert hidden"></div>
+
+        <section class="erp-header-card">
+          <div>
+            <h1 id="erpHeroTitle">Institution Academic Work-Hour Monitor</h1>
+            <p id="erpHeroSub">Compare departments, oversee HODs, and review faculty work hours institution-wide.</p>
+          </div>
+          <div class="quick-actions">
+            <a class="btn hero-btn-light" href="/pages/departments.html">Departments &amp; HODs</a>
+            <a class="btn hero-btn-outline" href="/pages/users.html">HOD &amp; Faculty Accounts</a>
+            <a class="btn hero-btn-outline" href="/pages/erp-reports.html">Detailed Reports</a>
+          </div>
+        </section>
+
+        <section class="card" style="margin-bottom:18px;">
+          <div class="erp-toolbar">
+            <div class="erp-filters">
+              <select id="dashPeriod" class="calendar-picker-input" aria-label="Report period">
+                <option value="DAILY">Daily</option>
+                <option value="WEEKLY">Weekly</option>
+                <option value="MONTHLY" selected>Monthly</option>
+                <option value="QUARTERLY">Quarterly</option>
+                <option value="HALF_YEARLY">Half-Yearly</option>
+                <option value="YEARLY">Yearly</option>
+              </select>
+              <input id="dashAnchorDate" type="date" class="calendar-picker-input" aria-label="Anchor date" />
+              <button id="dashRefreshBtn" type="button" class="btn btn-primary btn-sm">Refresh</button>
+            </div>
+            <div class="quick-actions">
+              <button type="button" class="btn btn-secondary btn-sm" data-dash-export="pdf">Export PDF</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-dash-export="excel">Export Excel</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-dash-export="csv">Export CSV</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="stats-grid">
+          <div class="stat-card"><div class="stat-label">Total Departments</div><div id="statTotalDepts" class="stat-value">0</div></div>
+          <div class="stat-card"><div class="stat-label">Total Faculty</div><div id="statTotalFaculty" class="stat-value">0</div></div>
+          <div class="stat-card"><div class="stat-label">Total HODs</div><div id="statTotalHods" class="stat-value">0</div></div>
+          <div class="stat-card"><div class="stat-label">Department Actual / Planned</div><div id="statTotalWorkHours" class="stat-value">0.0h</div></div>
+        </section>
+
+        <section class="reports-charts-grid" style="margin-bottom:18px;">
+          <div class="card">
+            <h2 style="margin-top:0;font-size:1.1rem;">Department Performance Comparison</h2>
+            <div id="deptComparisonChart"></div>
+          </div>
+          <div class="card">
+            <h2 style="margin-top:0;font-size:1.1rem;">Institution Activity Trend</h2>
+            <div id="erpTrendChart"></div>
+          </div>
+        </section>
+
+        <section class="card" style="margin-bottom:18px;">
+          <h2 style="margin-top:0;font-size:1.15rem;">Departments &amp; Assigned HOD Details</h2>
+          <div id="deptSummaryTable" class="erp-table-wrap"></div>
+        </section>
+
+        <section class="card">
+          <div class="erp-toolbar">
+            <h2 style="margin:0;font-size:1.15rem;">Faculty Work-Hour Comparison</h2>
+            <input id="facultySearchInput" type="search" class="form-control" style="max-width:260px;" placeholder="Search faculty..." />
+          </div>
+          <div id="facultySummaryTable" class="erp-table-wrap"></div>
+          <div id="facultyPagination" class="erp-pagination"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script type="module">
+    import { initPrincipalDashboardPage } from "/js/erp-dashboard.js";
+    initPrincipalDashboardPage();
+  </script>
+</body>
+</html>

@@ -217,6 +217,66 @@ function resolvePrevReportRange(period, currentStart) {
   }
 }
 
+function resolveValidSpanMs(act) {
+  if (act.status === "SKIPPED" || act.status === "NOT_STARTED") {
+    if (!(Number(act.actualDurationMinutes || 0) > 0) && (!act.actualStart || !act.actualEnd)) {
+      return null;
+    }
+  }
+  if (act.actualStart && act.actualEnd) {
+    const s = Date.parse(act.actualStart);
+    const e = Date.parse(act.actualEnd);
+    if (!Number.isNaN(s) && !Number.isNaN(e) && e > s) {
+      return [s, e];
+    }
+  }
+  const datePart = act.activityDate || "1970-01-01";
+  const st = (act.startTime || "00:00").slice(0, 5);
+  const [sh, sm] = st.split(":").map(Number);
+  const planned = durationMinutes(act);
+  const pct = Number(act.completionPercentage || 0);
+  let validMins = 0;
+  if (Number(act.actualDurationMinutes || 0) > 0) {
+    validMins = Number(act.actualDurationMinutes);
+  } else if (act.status === "COMPLETED") {
+    validMins = planned;
+  } else if (act.status === "PARTIALLY_COMPLETED" || act.status === "IN_PROGRESS") {
+    validMins = Math.round(planned * (pct / 100));
+  }
+  if (validMins <= 0) return null;
+  const baseMs = Date.parse(`${datePart}T${String(sh).padStart(2, "0")}:${String(sm).padStart(2, "0")}:00Z`);
+  if (Number.isNaN(baseMs)) return null;
+  return [baseMs, baseMs + validMins * 60000];
+}
+
+function sumNonOverlappingActualMinutes(list) {
+  const byUser = new Map();
+  for (const act of list) {
+    const span = resolveValidSpanMs(act);
+    if (!span) continue;
+    const key = act.userId ?? "local";
+    if (!byUser.has(key)) byUser.set(key, []);
+    byUser.get(key).push(span);
+  }
+  let totalMinutes = 0;
+  for (const spans of byUser.values()) {
+    spans.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    let [curS, curE] = spans[0];
+    for (let i = 1; i < spans.length; i++) {
+      const [ns, ne] = spans[i];
+      if (ns <= curE) {
+        curE = Math.max(curE, ne);
+      } else {
+        totalMinutes += (curE - curS) / 60000;
+        curS = ns;
+        curE = ne;
+      }
+    }
+    totalMinutes += (curE - curS) / 60000;
+  }
+  return totalMinutes;
+}
+
 function aggregateReportActivities(list) {
   const totalCount = list.length;
   let completedCount = 0;
@@ -228,7 +288,6 @@ function aggregateReportActivities(list) {
   let partialMinutes = 0;
   let pendingMinutes = 0;
   let skippedMinutes = 0;
-  let productiveMinutes = 0;
   let sumPct = 0;
 
   for (const a of list) {
@@ -237,20 +296,12 @@ function aggregateReportActivities(list) {
     sumPct += pct;
     plannedMinutes += planned;
 
-    if (Number(a.actualDurationMinutes || 0) > 0) {
-      productiveMinutes += Number(a.actualDurationMinutes);
-    } else if (a.status === "COMPLETED") {
-      productiveMinutes += planned;
-    } else if (a.status === "PARTIALLY_COMPLETED" || a.status === "IN_PROGRESS") {
-      productiveMinutes += planned * (pct / 100);
-    }
-
     if (a.status === "COMPLETED") {
       completedCount++;
       completedMinutes += planned;
     } else if (a.status === "PARTIALLY_COMPLETED") {
       partialCount++;
-      partialMinutes += planned;
+      partialMinutes += planned * (pct / 100);
     } else if (a.status === "SKIPPED") {
       skippedCount++;
       skippedMinutes += planned;
@@ -259,6 +310,8 @@ function aggregateReportActivities(list) {
       pendingMinutes += planned;
     }
   }
+
+  const productiveMinutes = sumNonOverlappingActualMinutes(list);
 
   return {
     totalCount,
