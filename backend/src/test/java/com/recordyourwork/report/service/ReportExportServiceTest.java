@@ -10,6 +10,8 @@ import com.recordyourwork.report.dto.ProductivityReportResponse.TrendPointDto;
 import com.recordyourwork.report.dto.ReportPeriod;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
@@ -49,10 +51,16 @@ class ReportExportServiceTest {
     }
 
     @Test
-    void excelExportContainsValidXmlStylesPieChartAndColumnGraph() throws Exception {
+    void excelExportContainsValidXmlStylesDoughnutPieColumnAndAreaCharts() throws Exception {
         byte[] xlsx = exportService.exportExcelXlsx(sampleReport());
         assertEquals('P', (char) xlsx[0]);
         assertEquals('K', (char) xlsx[1]);
+
+        String outDirProp = System.getProperty("report.preview.dir");
+        if (outDirProp != null && !outDirProp.isBlank()) {
+            Files.createDirectories(Path.of(outDirProp));
+            Files.write(Path.of(outDirProp, "preview-report.xlsx"), xlsx);
+        }
 
         Map<String, byte[]> entries = new HashMap<>();
         try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(xlsx))) {
@@ -66,6 +74,7 @@ class ReportExportServiceTest {
         assertTrue(entries.containsKey("xl/drawings/drawing1.xml"));
         assertTrue(entries.containsKey("xl/charts/chart1.xml"));
         assertTrue(entries.containsKey("xl/charts/chart2.xml"));
+        assertTrue(entries.containsKey("xl/charts/chart3.xml"));
         assertTrue(entries.containsKey("xl/worksheets/sheet1.xml"));
 
         DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
@@ -77,26 +86,51 @@ class ReportExportServiceTest {
         }
 
         String pieChartXml = new String(entries.get("xl/charts/chart1.xml"), StandardCharsets.UTF_8);
-        assertTrue(pieChartXml.contains("<c:pieChart>"));
+        assertTrue(pieChartXml.contains("<c:doughnutChart>"));
+        assertTrue(pieChartXml.contains("<a:gradFill>"));
         assertTrue(pieChartXml.contains("Work &amp; Engineering"));
 
         String barChartXml = new String(entries.get("xl/charts/chart2.xml"), StandardCharsets.UTF_8);
         assertTrue(barChartXml.contains("<c:barChart>"));
         assertTrue(barChartXml.contains("Productivity Trend (Hours)"));
+
+        String lineChartXml = new String(entries.get("xl/charts/chart3.xml"), StandardCharsets.UTF_8);
+        assertTrue(lineChartXml.contains("<c:areaChart>"));
+        assertTrue(lineChartXml.contains("Completion Rate Trend (%)"));
     }
 
     @Test
-    void pdfAndCsvExportsRenderRichVectorChartsAndStructuredData() {
+    void pdfAndCsvExportsRenderGradientGlassmorphismVectorChartsAndData() throws Exception {
         ProductivityReportResponse report = sampleReport();
 
         byte[] pdf = exportService.exportPdf(report);
+        String outDirProp = System.getProperty("report.preview.dir");
+        if (outDirProp != null && !outDirProp.isBlank()) {
+            Files.createDirectories(Path.of(outDirProp));
+            Files.write(Path.of(outDirProp, "preview-report.pdf"), pdf);
+        }
+
         String pdfText = new String(pdf, StandardCharsets.US_ASCII);
         assertTrue(pdfText.startsWith("%PDF-1.4\n"));
+        assertTrue(pdfText.contains("/ShadingType 2"));
+        assertTrue(pdfText.contains("/GSGlassCard"));
         assertTrue(pdfText.contains("/F2"));
         assertTrue(pdfText.contains("Time Allocation Pie Chart"));
         assertTrue(pdfText.contains("Productivity Trend Graph"));
-        assertTrue(pdfText.contains(" c\n")); // Vector Bezier curves for pie slices
+        assertTrue(pdfText.contains(" c\n"));
         assertTrue(pdfText.contains("%%EOF"));
+
+        // Also ensure single-category pie chart renders cleanly without errors
+        ProductivityReportResponse singleCat = new ProductivityReportResponse(
+                ReportPeriod.MONTHLY, "January 2027", "Asia/Kolkata",
+                LocalDate.of(2027, 1, 1), LocalDate.of(2027, 1, 31),
+                1, 0, 0, 1, 0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0,
+                List.of(new CategoryAllocationDto("Travel & Break", "#64748B", 1, 1.0, 0.0, 0.0, 0.0)),
+                List.of(new TrendPointDto("2027-01-02", LocalDate.of(2027, 1, 2), LocalDate.of(2027, 1, 2), 1.0, 0.0, 0.0, 0.0)),
+                null
+        );
+        byte[] singlePdf = exportService.exportPdf(singleCat);
+        assertTrue(new String(singlePdf, StandardCharsets.US_ASCII).endsWith("%%EOF\n"));
 
         String csv = new String(exportService.exportCsv(report), StandardCharsets.UTF_8);
         assertTrue(csv.contains("Summary"));

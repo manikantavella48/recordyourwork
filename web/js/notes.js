@@ -1,6 +1,7 @@
-import { addActivityNote, deleteNote, listActivityNotes, updateNote } from "../services/notes-api.js";
+import { listActivityNotes } from "../services/notes-api.js";
 import { localDb } from "../storage/local-db.js";
 import { generateUuid, syncEngine } from "../storage/sync-queue.js";
+import { registerPageCleanup } from "./router.js";
 import { escapeHtml } from "./validation.js";
 
 export async function initNotesSection({ activityId, activityUuid, userId }) {
@@ -8,21 +9,8 @@ export async function initNotesSection({ activityId, activityUuid, userId }) {
   const noteForm = document.getElementById("addNoteForm");
   const noteAlert = document.getElementById("noteAlert");
 
-  async function loadAndRenderNotes() {
-    let notes = [];
-    try {
-      if (activityId != null && navigator.onLine) {
-        notes = await listActivityNotes(activityId);
-        for (const n of notes) {
-          await localDb.saveNote({ ...n, activityUuid, syncState: "SYNCED" });
-        }
-      } else {
-        notes = await localDb.getNotesForActivity(activityUuid, activityId);
-      }
-    } catch {
-      notes = await localDb.getNotesForActivity(activityUuid, activityId);
-    }
-
+  async function renderLocalNotes() {
+    const notes = await localDb.getNotesForActivity(activityUuid, activityId);
     if (notes.length === 0) {
       listContainer.innerHTML = `<p style="color:var(--color-muted);margin:0;">No notes attached to this activity yet.</p>`;
       return;
@@ -42,6 +30,7 @@ export async function initNotesSection({ activityId, activityUuid, userId }) {
         <p style="margin:6px 0;white-space:pre-wrap;">${escapeHtml(n.noteContent)}</p>
         <div style="font-size:0.75rem;color:var(--color-muted);">
           Updated: ${escapeHtml(new Date(n.updatedAt || n.createdAt).toLocaleString())}
+          ${n.syncState && n.syncState !== "SYNCED" ? ` · <span class="badge badge-warning">${escapeHtml(n.syncState)}</span>` : ""}
         </div>
       </div>`
       )
@@ -58,26 +47,18 @@ export async function initNotesSection({ activityId, activityUuid, userId }) {
         if (!nextContent || !nextContent.trim()) return;
 
         try {
-          if (existing.noteId != null && navigator.onLine) {
-            const updated = await updateNote(existing.noteId, {
-              noteTitle: nextTitle.trim() || null,
-              noteContent: nextContent.trim(),
-              version: existing.version
-            });
-            await localDb.saveNote({ ...updated, activityUuid, syncState: "SYNCED" });
-          } else {
-            await syncEngine.saveNoteOfflineFirst({
-              activityId,
-              activityUuid,
-              noteUuid: existing.noteUuid,
-              noteTitle: nextTitle.trim() || null,
-              noteContent: nextContent.trim(),
-              version: existing.version,
-              isEdit: true,
-              userId
-            });
-          }
-          await loadAndRenderNotes();
+          await syncEngine.saveNoteOfflineFirst({
+            activityId,
+            activityUuid,
+            noteUuid: existing.noteUuid,
+            noteTitle: nextTitle.trim() || null,
+            noteContent: nextContent.trim(),
+            version: existing.version,
+            isEdit: true,
+            userId,
+            backgroundSync: true
+          });
+          await renderLocalNotes();
         } catch (err) {
           noteAlert.textContent = err.message;
           noteAlert.className = "alert alert-error";
@@ -91,11 +72,8 @@ export async function initNotesSection({ activityId, activityUuid, userId }) {
         const existing = notes.find((x) => x.noteUuid === targetUuid);
         if (!existing || !confirm("Delete this note?")) return;
         try {
-          if (existing.noteId != null && navigator.onLine) {
-            await deleteNote(existing.noteId);
-          }
-          await syncEngine.deleteNoteOfflineFirst(existing.noteUuid);
-          await loadAndRenderNotes();
+          await syncEngine.deleteNoteOfflineFirst(existing.noteUuid, { backgroundSync: true });
+          await renderLocalNotes();
         } catch (err) {
           noteAlert.textContent = err.message;
           noteAlert.className = "alert alert-error";
@@ -104,7 +82,33 @@ export async function initNotesSection({ activityId, activityUuid, userId }) {
     });
   }
 
-  await loadAndRenderNotes();
+  async function refreshFromServer() {
+    await renderLocalNotes();
+    if (activityId == null || !navigator.onLine) return;
+
+    try {
+      const serverNotes = await listActivityNotes(activityId);
+      const queue = (await syncEngine.getSyncSummary()).items;
+      const dirtyUuids = new Set(queue.map((q) => q.recordUuid));
+      for (const n of serverNotes) {
+        if (!dirtyUuids.has(n.noteUuid)) {
+          await localDb.saveNote({ ...n, activityUuid, syncState: "SYNCED" });
+        }
+      }
+      await renderLocalNotes();
+    } catch {
+      // Keep local notes silently
+    }
+  }
+
+  const onSyncUpdated = () => {
+    void renderLocalNotes();
+  };
+  window.addEventListener("ryw:data-synced", onSyncUpdated);
+  registerPageCleanup(() => window.removeEventListener("ryw:data-synced", onSyncUpdated));
+
+  await renderLocalNotes();
+  void refreshFromServer();
 
   if (noteForm) {
     noteForm.addEventListener("submit", async (e) => {
@@ -120,26 +124,18 @@ export async function initNotesSection({ activityId, activityUuid, userId }) {
 
       const noteUuid = generateUuid();
       try {
-        if (activityId != null && navigator.onLine) {
-          const created = await addActivityNote(activityId, {
-            noteUuid,
-            noteTitle: noteTitle || null,
-            noteContent
-          });
-          await localDb.saveNote({ ...created, activityUuid, syncState: "SYNCED" });
-        } else {
-          await syncEngine.saveNoteOfflineFirst({
-            activityId,
-            activityUuid,
-            noteUuid,
-            noteTitle: noteTitle || null,
-            noteContent,
-            isEdit: false,
-            userId
-          });
-        }
+        await syncEngine.saveNoteOfflineFirst({
+          activityId,
+          activityUuid,
+          noteUuid,
+          noteTitle: noteTitle || null,
+          noteContent,
+          isEdit: false,
+          userId,
+          backgroundSync: true
+        });
         noteForm.reset();
-        await loadAndRenderNotes();
+        await renderLocalNotes();
       } catch (err) {
         noteAlert.textContent = err.message;
         noteAlert.className = "alert alert-error";

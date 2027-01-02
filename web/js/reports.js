@@ -1,7 +1,9 @@
 import { downloadReportExport, fetchReport } from "../services/reports-api.js";
+import { localDb } from "../storage/local-db.js";
 import { formatDateInZone } from "./calendar.js";
 import { initAppShell } from "./navigation.js";
-import { getSkeletonHtml } from "./router.js";
+import { buildLocalReport } from "./offline-analytics.js";
+import { registerPageCleanup } from "./router.js";
 import { escapeHtml } from "./validation.js";
 
 const PALETTE = ["#2563EB", "#10B981", "#8B5CF6", "#F59E0B", "#0EA5E9", "#EC4899", "#14B8A6", "#6366F1"];
@@ -15,31 +17,69 @@ export async function initReportsPage() {
   const dateEl = document.getElementById("reportAnchorDate");
   const alertEl = document.getElementById("reportAlert");
   dateEl.value = formatDateInZone(new Date(), tz);
+  let reportSeq = 0;
 
-  async function loadReport() {
-    alertEl.classList.add("hidden");
-    const catBox = document.getElementById("categoryChartBox");
-    const trendBox = document.getElementById("trendChartBox");
-    if (catBox && catBox.children.length === 0) {
-      catBox.innerHTML = getSkeletonHtml("cards");
-    }
-    if (trendBox && trendBox.children.length === 0) {
-      trendBox.innerHTML = getSkeletonHtml("cards");
-    }
-    try {
-      const report = await fetchReport(periodEl.value, dateEl.value);
-      renderReport(report);
-    } catch (err) {
-      alertEl.textContent = err.message;
-      alertEl.className = "alert alert-error";
+  async function renderLocalReport() {
+    const period = periodEl.value;
+    const anchor = dateEl.value;
+    const cacheKey = `report:${user.userId}:${period}:${anchor}`;
+    const [allActivities, categories, cached] = await Promise.all([
+      localDb.getAllActivities(user.userId),
+      localDb.getCategories(),
+      localDb.getCache(cacheKey)
+    ]);
+    const hasDirty = allActivities.some((a) => a.syncState && a.syncState !== "SYNCED");
+    if (cached && !hasDirty && allActivities.length === 0) {
+      renderReport(cached);
+    } else if (allActivities.length > 0 || !cached) {
+      renderReport(buildLocalReport(allActivities, categories, period, anchor, tz));
+    } else {
+      renderReport(cached);
     }
   }
 
-  document.getElementById("loadReportBtn").addEventListener("click", loadReport);
-  periodEl.addEventListener("change", loadReport);
+  async function loadReport() {
+    const seq = ++reportSeq;
+    const period = periodEl.value;
+    const anchor = dateEl.value;
+    alertEl.classList.add("hidden");
+
+    // 1. Instant local-first render
+    await renderLocalReport();
+
+    if (!navigator.onLine) {
+      return;
+    }
+
+    // 2. Background refresh from server
+    void (async () => {
+      try {
+        const report = await fetchReport(period, anchor);
+        await localDb.setCache(`report:${user.userId}:${period}:${anchor}`, report);
+        if (seq !== reportSeq || period !== periodEl.value || anchor !== dateEl.value) return;
+        renderReport(report);
+      } catch {
+        // Keep local report rendered silently
+      }
+    })();
+  }
+
+  const onSyncUpdated = () => {
+    void renderLocalReport();
+  };
+  window.addEventListener("ryw:data-synced", onSyncUpdated);
+  registerPageCleanup(() => window.removeEventListener("ryw:data-synced", onSyncUpdated));
+
+  document.getElementById("loadReportBtn").addEventListener("click", () => void loadReport());
+  periodEl.addEventListener("change", () => void loadReport());
 
   document.querySelectorAll("[data-export-format]").forEach((btn) => {
     btn.addEventListener("click", async () => {
+      if (!navigator.onLine) {
+        alertEl.textContent = "PDF, Excel, and CSV exports require an internet connection.";
+        alertEl.className = "alert alert-warning";
+        return;
+      }
       const fmt = btn.getAttribute("data-export-format");
       const original = btn.textContent;
       btn.disabled = true;
@@ -183,7 +223,6 @@ function renderTrendGraph(r) {
     return;
   }
 
-  // Keep bar layout clear for Daily/Monthly periods (group or display cleanly up to 16 points, plus full summary list below)
   const points = allPoints.length > 16 ? sampleTrendPoints(allPoints, 16) : allPoints;
   const maxVal = Math.max(1, ...points.flatMap((p) => [p.plannedHours, p.actualProductiveHours]));
   const width = 620;

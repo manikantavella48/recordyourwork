@@ -1,9 +1,29 @@
-import { apiRequest, getDefaultApiBaseUrl, setApiBaseUrl, setSession } from "../services/api.js";
-import { applyTheme, initAppShell } from "./navigation.js";
-import { escapeHtml, showFormFieldErrors, validateEmail, validatePasswordStrength } from "./validation.js";
+import {
+  apiRequest,
+  getCachedUser,
+  getDefaultApiBaseUrl,
+  registerServiceWorker,
+  setApiBaseUrl,
+  setSession
+} from "../services/api.js";
+import { localDb } from "../storage/local-db.js";
 import { syncEngine } from "../storage/sync-queue.js";
+import { applyTheme, initAppShell } from "./navigation.js";
+import { registerPageCleanup } from "./router.js";
+import { escapeHtml, showFormFieldErrors, validateEmail, validatePasswordStrength } from "./validation.js";
+
+async function switchLocalUserIfNeeded(user) {
+  if (!user || user.userId == null) return;
+  const lastUserId = await localDb.getMeta("lastUserId").catch(() => null);
+  if (lastUserId != null && String(lastUserId) !== String(user.userId)) {
+    await localDb.clearUserData().catch(() => null);
+  }
+  await localDb.setMeta("lastUserId", user.userId).catch(() => null);
+  await localDb.setMeta("currentUser", user).catch(() => null);
+}
 
 export function initLoginPage() {
+  registerServiceWorker();
   const form = document.getElementById("loginForm");
   const errorBanner = document.getElementById("authErrorBanner");
   const successBanner = document.getElementById("authSuccessBanner");
@@ -65,6 +85,7 @@ export function initLoginPage() {
         const res = await apiRequest("/api/auth/forgot-password", {
           method: "POST",
           skipAuth: true,
+          timeoutMs: 65000,
           body: { email }
         });
         if (res.devToken) {
@@ -111,6 +132,7 @@ export function initLoginPage() {
         const res = await apiRequest("/api/auth/reset-password", {
           method: "POST",
           skipAuth: true,
+          timeoutMs: 65000,
           body: { token, newPassword, confirmPassword }
         });
         if (successBanner) {
@@ -144,18 +166,41 @@ export function initLoginPage() {
       showFormFieldErrors(errors);
       if (Object.keys(errors).length > 0) return;
 
+      const submitBtn = form.querySelector('button[type="submit"]');
+      const originalBtnText = submitBtn?.textContent;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Signing In...";
+      }
+      const wakeTimer = setTimeout(() => {
+        if (submitBtn) submitBtn.textContent = "Waking cloud server...";
+        if (successBanner) {
+          successBanner.textContent = "Waking the cloud server — this only happens after inactivity and takes ~30–50s.";
+          successBanner.classList.remove("hidden");
+        }
+      }, 2500);
+
       try {
         const auth = await apiRequest("/api/auth/login", {
           method: "POST",
           skipAuth: true,
+          timeoutMs: 65000,
           body: { email, password, rememberMe }
         });
-        setSession(auth);
+        setSession(auth, { remember: rememberMe });
+        await switchLocalUserIfNeeded(auth.user);
         window.location.href = "/pages/dashboard.html";
       } catch (err) {
+        if (successBanner) successBanner.classList.add("hidden");
         if (errorBanner) {
           errorBanner.textContent = err.message || "Invalid email or password.";
           errorBanner.classList.remove("hidden");
+        }
+      } finally {
+        clearTimeout(wakeTimer);
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = originalBtnText;
         }
       }
     });
@@ -163,6 +208,7 @@ export function initLoginPage() {
 }
 
 export function initRegisterPage() {
+  registerServiceWorker();
   const form = document.getElementById("registerForm");
   const errorBanner = document.getElementById("authErrorBanner");
   const apiUrlInput = document.getElementById("apiBaseUrl");
@@ -191,19 +237,37 @@ export function initRegisterPage() {
       showFormFieldErrors(errors);
       if (Object.keys(errors).length > 0) return;
 
+      const submitBtn = form.querySelector('button[type="submit"]');
+      const originalText = submitBtn?.textContent;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Creating Account...";
+      }
+      const wakeTimer = setTimeout(() => {
+        if (submitBtn) submitBtn.textContent = "Waking cloud server...";
+      }, 2500);
+
       try {
         const auth = await apiRequest("/api/auth/register", {
           method: "POST",
           skipAuth: true,
+          timeoutMs: 65000,
           body: { fullName, email, password, confirmPassword, acceptTerms }
         });
-        setSession(auth);
+        setSession(auth, { remember: true });
+        await switchLocalUserIfNeeded(auth.user);
         window.location.href = "/pages/dashboard.html";
       } catch (err) {
         if (err.fieldErrors) showFormFieldErrors(err.fieldErrors);
         if (errorBanner) {
           errorBanner.textContent = err.message;
           errorBanner.classList.remove("hidden");
+        }
+      } finally {
+        clearTimeout(wakeTimer);
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = originalText;
         }
       }
     });
@@ -218,27 +282,35 @@ export async function initProfilePage() {
   const alertBox = document.getElementById("profileAlert");
   const metaBox = document.getElementById("profileMeta");
 
-  async function loadProfile() {
-    try {
-      const profile = await apiRequest("/api/users/me");
-      document.getElementById("fullName").value = profile.fullName || "";
-      document.getElementById("emailDisplay").value = profile.email || "";
-      if (metaBox) {
-        metaBox.innerHTML = `
-          <span class="badge badge-info">Role: ${escapeHtml(profile.role)}</span>
-          <span class="badge ${profile.emailVerified ? "badge-success" : "badge-warning"}">
-            ${profile.emailVerified ? "Email Verified" : "Email Unverified"}
-          </span>
-          <span class="badge badge-success">Status: ${escapeHtml(profile.status)}</span>
-        `;
-      }
-    } catch {
-      document.getElementById("fullName").value = user.fullName || "";
-      document.getElementById("emailDisplay").value = user.email || "";
+  function renderProfile(profile) {
+    document.getElementById("fullName").value = profile.fullName || "";
+    document.getElementById("emailDisplay").value = profile.email || "";
+    if (metaBox) {
+      metaBox.innerHTML = `
+        <span class="badge badge-info">Role: ${escapeHtml(profile.role || "USER")}</span>
+        <span class="badge ${profile.emailVerified ? "badge-success" : "badge-warning"}">
+          ${profile.emailVerified ? "Email Verified" : "Email Unverified"}
+        </span>
+        <span class="badge badge-success">Status: ${escapeHtml(profile.status || "ACTIVE")}</span>
+      `;
     }
   }
 
-  await loadProfile();
+  // Instant local render
+  renderProfile(user);
+
+  // Silent background refresh
+  if (navigator.onLine) {
+    void (async () => {
+      try {
+        const profile = await apiRequest("/api/users/me");
+        setSession({ user: profile });
+        renderProfile(profile);
+      } catch {
+        // Keep cached profile
+      }
+    })();
+  }
 
   if (form) {
     form.addEventListener("submit", async (e) => {
@@ -250,18 +322,17 @@ export async function initProfilePage() {
         return;
       }
       showFormFieldErrors({});
-      try {
-        const updated = await apiRequest("/api/users/me", {
-          method: "PUT",
-          body: { fullName }
-        });
-        setSession({ user: updated });
-        alertBox.textContent = "Profile updated successfully.";
-        alertBox.className = "alert alert-success";
-      } catch (err) {
-        alertBox.textContent = err.message;
-        alertBox.className = "alert alert-error";
-      }
+      const optimisticUser = { ...(getCachedUser() || user), fullName };
+      setSession({ user: optimisticUser });
+      await syncEngine.enqueueAction({
+        actionType: "USER_PROFILE_UPDATE",
+        dedupeKey: "user-profile-name",
+        payload: { fullName }
+      });
+      alertBox.textContent = navigator.onLine
+        ? "Profile updated successfully."
+        : "Profile saved locally (will sync when online).";
+      alertBox.className = "alert alert-success";
     });
   }
 }
@@ -275,16 +346,29 @@ export async function initSettingsPage() {
   const queueList = document.getElementById("syncQueueInspector");
   const forceSyncBtn = document.getElementById("forceSyncBtn");
 
-  try {
-    const profile = await apiRequest("/api/users/me");
+  function fillSettings(profile) {
     document.getElementById("timezone").value = profile.timezone || "Asia/Kolkata";
     document.getElementById("workingStart").value = (profile.workingStart || "09:00").slice(0, 5);
     document.getElementById("workingEnd").value = (profile.workingEnd || "18:00").slice(0, 5);
     document.getElementById("theme").value = profile.theme || "LIGHT";
     document.getElementById("language").value = profile.language || "en";
-    document.getElementById("notificationEnabled").checked = Boolean(profile.notificationEnabled);
-  } catch {
-    document.getElementById("timezone").value = user.timezone || "Asia/Kolkata";
+    document.getElementById("notificationEnabled").checked = profile.notificationEnabled !== false;
+  }
+
+  // Instant local render
+  fillSettings(user);
+
+  // Silent background refresh
+  if (navigator.onLine) {
+    void (async () => {
+      try {
+        const profile = await apiRequest("/api/users/me");
+        setSession({ user: profile });
+        fillSettings(profile);
+      } catch {
+        // Keep cached settings
+      }
+    })();
   }
 
   async function renderQueue() {
@@ -294,7 +378,7 @@ export async function initSettingsPage() {
       queueList.innerHTML = `<p style="color:var(--color-muted);margin:0;">All local records are synchronized with the cloud.</p>`;
       return;
     }
-    queueList.innerHTML = summary.items
+    const opCards = summary.items
       .map(
         (item) => `
       <div class="note-card">
@@ -309,15 +393,51 @@ export async function initSettingsPage() {
       </div>`
       )
       .join("");
+    const actionCards = (summary.pendingActions || [])
+      .map(
+        (a) => `
+      <div class="note-card">
+        <div class="note-card-header">
+          <strong>${escapeHtml(a.actionType)}</strong>
+          <span class="badge badge-warning">PENDING_SYNC</span>
+        </div>
+        <div style="font-size:0.8rem;color:var(--color-muted);">
+          Retries: ${a.retryCount || 0}${a.lastError ? ` · Error: ${escapeHtml(a.lastError)}` : ""}
+        </div>
+      </div>`
+      )
+      .join("");
+    queueList.innerHTML = opCards + actionCards;
   }
+
+  const onSyncUpdated = () => {
+    void renderQueue();
+  };
+  window.addEventListener("ryw:data-synced", onSyncUpdated);
+  window.addEventListener("ryw:sync-status", onSyncUpdated);
+  registerPageCleanup(() => {
+    window.removeEventListener("ryw:data-synced", onSyncUpdated);
+    window.removeEventListener("ryw:sync-status", onSyncUpdated);
+  });
 
   await renderQueue();
 
   if (forceSyncBtn) {
     forceSyncBtn.addEventListener("click", async () => {
-      await syncEngine.flushSyncQueue({ forceRetry: true });
-      await syncEngine.pullServerChanges().catch(() => null);
-      await renderQueue();
+      if (!navigator.onLine) {
+        alertBox.textContent = "Cannot sync while offline. Changes are safely queued in IndexedDB.";
+        alertBox.className = "alert alert-warning";
+        return;
+      }
+      forceSyncBtn.disabled = true;
+      forceSyncBtn.textContent = "Syncing...";
+      try {
+        await syncEngine.triggerBackgroundSync({ forceRetry: true });
+        await renderQueue();
+      } finally {
+        forceSyncBtn.disabled = false;
+        forceSyncBtn.textContent = "Sync Now";
+      }
     });
   }
 
@@ -325,7 +445,17 @@ export async function initSettingsPage() {
   if (backupBtn) {
     backupBtn.addEventListener("click", async () => {
       try {
-        const data = await apiRequest("/api/users/me/export");
+        let data;
+        if (navigator.onLine) {
+          data = await apiRequest("/api/users/me/export");
+        } else {
+          const [activities, notes, categories] = await Promise.all([
+            localDb.getAllActivities(user.userId),
+            localDb.getAllNotes(user.userId),
+            localDb.getCategories()
+          ]);
+          data = { exportedOfflineAt: new Date().toISOString(), user: getCachedUser() || user, categories, activities, notes };
+        }
         const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -354,16 +484,19 @@ export async function initSettingsPage() {
         language: document.getElementById("language").value,
         notificationEnabled: document.getElementById("notificationEnabled").checked
       };
-      try {
-        const updated = await apiRequest("/api/users/me", { method: "PUT", body: payload });
-        setSession({ user: updated });
-        applyTheme(updated.theme);
-        alertBox.textContent = "Settings saved.";
-        alertBox.className = "alert alert-success";
-      } catch (err) {
-        alertBox.textContent = err.message;
-        alertBox.className = "alert alert-error";
-      }
+      const optimisticUser = { ...(getCachedUser() || user), ...payload };
+      setSession({ user: optimisticUser });
+      applyTheme(optimisticUser.theme);
+      await syncEngine.enqueueAction({
+        actionType: "USER_PROFILE_UPDATE",
+        dedupeKey: "user-profile-settings",
+        payload
+      });
+      alertBox.textContent = navigator.onLine
+        ? "Settings saved."
+        : "Settings saved locally (will sync when online).";
+      alertBox.className = "alert alert-success";
+      await renderQueue();
     });
   }
 }

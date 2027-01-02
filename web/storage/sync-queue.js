@@ -1,5 +1,6 @@
 import { localDb } from "./local-db.js";
 import { pullSyncChanges, pushSyncOperations } from "../services/sync-api.js";
+import { apiRequest } from "../services/api.js";
 
 export const SYNC_STATES = {
   LOCAL_ONLY: "LOCAL_ONLY",
@@ -28,13 +29,15 @@ export function normalizeTime(timeStr) {
 export function hasLocalTimeOverlap(existingList, date, startTime, endTime, excludeUuid = null) {
   const s = normalizeTime(startTime);
   const e = normalizeTime(endTime);
-  return existingList.find((item) => {
-    if (item.deletedAt || item.activityDate !== date) return false;
-    if (excludeUuid && item.activityUuid === excludeUuid) return false;
-    const is = normalizeTime(item.startTime);
-    const ie = normalizeTime(item.endTime);
-    return s < ie && e > is;
-  }) || null;
+  return (
+    existingList.find((item) => {
+      if (item.deletedAt || item.activityDate !== date) return false;
+      if (excludeUuid && item.activityUuid === excludeUuid) return false;
+      const is = normalizeTime(item.startTime);
+      const ie = normalizeTime(item.endTime);
+      return s < ie && e > is;
+    }) || null
+  );
 }
 
 export function computeBackoffMs(retryCount) {
@@ -43,16 +46,116 @@ export function computeBackoffMs(retryCount) {
   return Math.min(max, base * Math.pow(2, Math.max(0, retryCount)));
 }
 
+async function defaultActionRunner(action) {
+  switch (action.actionType) {
+    case "PLAN_NOTES":
+      return apiRequest(`/api/plans/${encodeURIComponent(action.isoDate)}`, {
+        method: "PUT",
+        body: action.payload
+      });
+    case "GOAL_CREATE":
+      return apiRequest("/api/goals", { method: "POST", body: action.payload });
+    case "GOAL_PROGRESS":
+      return apiRequest(`/api/goals/${encodeURIComponent(action.goalId)}/progress`, {
+        method: "PATCH",
+        body: { currentValue: action.currentValue }
+      });
+    case "GOAL_DELETE":
+      return apiRequest(`/api/goals/${encodeURIComponent(action.goalId)}`, { method: "DELETE" });
+    case "HABIT_CREATE":
+      return apiRequest("/api/habits", { method: "POST", body: action.payload });
+    case "HABIT_LOG": {
+      let targetHabitId = action.habitId;
+      if (String(targetHabitId).startsWith("local-") && action.habitTitle) {
+        const habits = await apiRequest("/api/habits");
+        const matched = (habits || []).find((h) => h.title === action.habitTitle);
+        if (!matched) return null;
+        targetHabitId = matched.habitId;
+      }
+      return apiRequest(`/api/habits/${encodeURIComponent(targetHabitId)}/logs`, {
+        method: "POST",
+        body: action.payload
+      });
+    }
+    case "HABIT_DELETE":
+      return apiRequest(`/api/habits/${encodeURIComponent(action.habitId)}`, { method: "DELETE" });
+    case "USER_PROFILE_UPDATE":
+      return apiRequest("/api/users/me", { method: "PUT", body: action.payload });
+    default:
+      return null;
+  }
+}
+
 export function createSyncEngine({
   db = localDb,
   pushFn = pushSyncOperations,
   pullFn = pullSyncChanges,
+  actionRunnerFn = defaultActionRunner,
   isOnlineFn = () => (typeof navigator !== "undefined" ? navigator.onLine : true),
   nowFn = () => Date.now()
 } = {}) {
   let flushing = false;
+  let bgSyncPromise = null;
+  const listeners = new Set();
 
-  async function saveActivityOfflineFirst(payload, { isEdit = false, userId = null } = {}) {
+  function emit(eventName, detail = {}) {
+    for (const fn of listeners) {
+      try {
+        fn(eventName, detail);
+      } catch {
+        // Ignore listener errors
+      }
+    }
+    if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+      window.dispatchEvent(new CustomEvent(`ryw:${eventName}`, { detail }));
+    }
+  }
+
+  function subscribe(listener) {
+    if (typeof listener !== "function") return () => {};
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  }
+
+  async function findReconcilableOp(recordUuid) {
+    const queue = await db.getQueueItems();
+    return (
+      queue.find(
+        (q) =>
+          q.recordUuid === recordUuid &&
+          (q.syncState === SYNC_STATES.PENDING_SYNC || q.syncState === SYNC_STATES.SYNC_FAILED)
+      ) || null
+    );
+  }
+
+  function triggerBackgroundSync({ forceRetry = true } = {}) {
+    if (!isOnlineFn()) return Promise.resolve({ skipped: true });
+    if (bgSyncPromise) return bgSyncPromise;
+    bgSyncPromise = (async () => {
+      try {
+        emit("sync-status", { state: "syncing" });
+        const pushRes = await flushSyncQueue({ forceRetry });
+        const actionsRes = await flushPendingActions({ forceRetry });
+        let pullRes = null;
+        try {
+          pullRes = await pullServerChanges();
+        } catch {
+          pullRes = null;
+        }
+        const detail = { ...pushRes, actionsSynced: actionsRes.synced, pulled: Boolean(pullRes) };
+        emit("sync-status", { state: "idle", ...detail });
+        if (pushRes.pushed > 0 || actionsRes.synced > 0 || pullRes) {
+          emit("data-synced", detail);
+        }
+        return detail;
+      } finally {
+        bgSyncPromise = null;
+      }
+    })();
+    return bgSyncPromise;
+  }
+
+  async function saveActivityOfflineFirst(payload, { isEdit = false, userId = null, backgroundSync = false } = {}) {
     const existingForDate = await db.getActivitiesByDate(payload.activityDate, userId);
     const uuid = payload.activityUuid || generateUuid();
     const conflict = hasLocalTimeOverlap(
@@ -87,41 +190,66 @@ export function createSyncEngine({
     };
 
     await db.saveActivity(localRecord);
-    await db.enqueueOperation({
-      clientOperationId: generateUuid(),
-      entityType: "ACTIVITY",
-      operation: isEdit ? "UPDATE" : "CREATE",
-      recordUuid: uuid,
-      baseVersion: isEdit ? localRecord.version : null,
-      activity: {
-        activityUuid: uuid,
-        title: localRecord.title,
-        description: localRecord.description || null,
-        activityDate: localRecord.activityDate,
-        startTime: normalizeTime(localRecord.startTime),
-        endTime: normalizeTime(localRecord.endTime),
-        categoryId: localRecord.categoryId || null,
-        priority: localRecord.priority || "MEDIUM",
-        status: localRecord.status,
-        completionPercentage: localRecord.completionPercentage,
-        actualStart: localRecord.actualStart || null,
-        actualEnd: localRecord.actualEnd || null,
-        remarks: localRecord.remarks || null,
-        version: isEdit ? localRecord.version : null
-      },
-      syncState: SYNC_STATES.PENDING_SYNC,
-      retryCount: 0,
-      nextRetryAt: 0,
-      createdAt: nowIso
-    });
+
+    const activityBody = {
+      activityUuid: uuid,
+      title: localRecord.title,
+      description: localRecord.description || null,
+      activityDate: localRecord.activityDate,
+      startTime: normalizeTime(localRecord.startTime),
+      endTime: normalizeTime(localRecord.endTime),
+      categoryId: localRecord.categoryId || null,
+      priority: localRecord.priority || "MEDIUM",
+      status: localRecord.status,
+      completionPercentage: localRecord.completionPercentage,
+      actualStart: localRecord.actualStart || null,
+      actualEnd: localRecord.actualEnd || null,
+      remarks: localRecord.remarks || null,
+      version: isEdit ? localRecord.version : null
+    };
+
+    const existingPendingOp = await findReconcilableOp(uuid);
+    if (existingPendingOp && (existingPendingOp.operation === "CREATE" || existingPendingOp.operation === "UPDATE")) {
+      const preservedOp = existingPendingOp.operation;
+      const preservedBaseVersion = preservedOp === "CREATE" ? null : existingPendingOp.baseVersion;
+      await db.enqueueOperation({
+        ...existingPendingOp,
+        baseVersion: preservedBaseVersion,
+        activity: {
+          ...activityBody,
+          version: preservedBaseVersion
+        },
+        syncState: SYNC_STATES.PENDING_SYNC,
+        retryCount: 0,
+        nextRetryAt: 0,
+        lastError: null
+      });
+    } else {
+      await db.enqueueOperation({
+        clientOperationId: generateUuid(),
+        entityType: "ACTIVITY",
+        operation: isEdit ? "UPDATE" : "CREATE",
+        recordUuid: uuid,
+        baseVersion: isEdit ? localRecord.version : null,
+        activity: activityBody,
+        syncState: SYNC_STATES.PENDING_SYNC,
+        retryCount: 0,
+        nextRetryAt: 0,
+        createdAt: nowIso
+      });
+    }
 
     if (isOnlineFn()) {
-      await flushSyncQueue();
+      if (backgroundSync) {
+        void triggerBackgroundSync({ forceRetry: true });
+      } else {
+        await flushSyncQueue();
+      }
     }
     return db.getActivityByUuid(uuid);
   }
 
-  async function deleteActivityOfflineFirst(activityUuid) {
+  async function deleteActivityOfflineFirst(activityUuid, { backgroundSync = false } = {}) {
     const existing = await db.getActivityByUuid(activityUuid);
     if (!existing) return;
     const nowIso = new Date(nowFn()).toISOString();
@@ -132,24 +260,54 @@ export function createSyncEngine({
       updatedAt: nowIso
     });
 
-    await db.enqueueOperation({
-      clientOperationId: generateUuid(),
-      entityType: "ACTIVITY",
-      operation: "DELETE",
-      recordUuid: activityUuid,
-      baseVersion: existing.version ?? 0,
-      syncState: SYNC_STATES.PENDING_SYNC,
-      retryCount: 0,
-      nextRetryAt: 0,
-      createdAt: nowIso
-    });
+    const existingPendingOp = await findReconcilableOp(activityUuid);
+    if (existingPendingOp && existingPendingOp.operation === "CREATE") {
+      // Never synced to server: drop queued CREATE completely
+      await db.removeQueueItem(existingPendingOp.clientOperationId);
+    } else if (existingPendingOp && existingPendingOp.operation === "UPDATE") {
+      await db.enqueueOperation({
+        ...existingPendingOp,
+        operation: "DELETE",
+        activity: null,
+        syncState: SYNC_STATES.PENDING_SYNC,
+        retryCount: 0,
+        nextRetryAt: 0,
+        lastError: null
+      });
+    } else {
+      await db.enqueueOperation({
+        clientOperationId: generateUuid(),
+        entityType: "ACTIVITY",
+        operation: "DELETE",
+        recordUuid: activityUuid,
+        baseVersion: existing.version ?? 0,
+        syncState: SYNC_STATES.PENDING_SYNC,
+        retryCount: 0,
+        nextRetryAt: 0,
+        createdAt: nowIso
+      });
+    }
 
     if (isOnlineFn()) {
-      await flushSyncQueue();
+      if (backgroundSync) {
+        void triggerBackgroundSync({ forceRetry: true });
+      } else {
+        await flushSyncQueue();
+      }
     }
   }
 
-  async function saveNoteOfflineFirst({ activityId, activityUuid, noteUuid, noteTitle, noteContent, version = 0, isEdit = false, userId = null }) {
+  async function saveNoteOfflineFirst({
+    activityId,
+    activityUuid,
+    noteUuid,
+    noteTitle,
+    noteContent,
+    version = 0,
+    isEdit = false,
+    userId = null,
+    backgroundSync = false
+  }) {
     const uuid = noteUuid || generateUuid();
     const nowIso = new Date(nowFn()).toISOString();
     const existing = isEdit ? await db.getNoteByIdOrUuid(uuid) : null;
@@ -168,33 +326,56 @@ export function createSyncEngine({
     };
     await db.saveNote(record);
 
-    await db.enqueueOperation({
-      clientOperationId: generateUuid(),
-      entityType: "NOTE",
-      operation: isEdit ? "UPDATE" : "CREATE",
-      recordUuid: uuid,
-      baseVersion: isEdit ? record.version : null,
-      activityId: record.activityId,
-      activityUuid: record.activityUuid,
-      note: {
-        noteUuid: uuid,
-        noteTitle: record.noteTitle,
-        noteContent: record.noteContent,
-        version: isEdit ? record.version : null
-      },
-      syncState: SYNC_STATES.PENDING_SYNC,
-      retryCount: 0,
-      nextRetryAt: 0,
-      createdAt: nowIso
-    });
+    const noteBody = {
+      noteUuid: uuid,
+      noteTitle: record.noteTitle,
+      noteContent: record.noteContent,
+      version: isEdit ? record.version : null
+    };
+
+    const existingPendingOp = await findReconcilableOp(uuid);
+    if (existingPendingOp && (existingPendingOp.operation === "CREATE" || existingPendingOp.operation === "UPDATE")) {
+      const preservedOp = existingPendingOp.operation;
+      const preservedBaseVersion = preservedOp === "CREATE" ? null : existingPendingOp.baseVersion;
+      await db.enqueueOperation({
+        ...existingPendingOp,
+        baseVersion: preservedBaseVersion,
+        activityId: record.activityId,
+        activityUuid: record.activityUuid,
+        note: { ...noteBody, version: preservedBaseVersion },
+        syncState: SYNC_STATES.PENDING_SYNC,
+        retryCount: 0,
+        nextRetryAt: 0,
+        lastError: null
+      });
+    } else {
+      await db.enqueueOperation({
+        clientOperationId: generateUuid(),
+        entityType: "NOTE",
+        operation: isEdit ? "UPDATE" : "CREATE",
+        recordUuid: uuid,
+        baseVersion: isEdit ? record.version : null,
+        activityId: record.activityId,
+        activityUuid: record.activityUuid,
+        note: noteBody,
+        syncState: SYNC_STATES.PENDING_SYNC,
+        retryCount: 0,
+        nextRetryAt: 0,
+        createdAt: nowIso
+      });
+    }
 
     if (isOnlineFn()) {
-      await flushSyncQueue();
+      if (backgroundSync) {
+        void triggerBackgroundSync({ forceRetry: true });
+      } else {
+        await flushSyncQueue();
+      }
     }
     return db.getNoteByIdOrUuid(uuid);
   }
 
-  async function deleteNoteOfflineFirst(noteUuid) {
+  async function deleteNoteOfflineFirst(noteUuid, { backgroundSync = false } = {}) {
     const existing = await db.getNoteByIdOrUuid(noteUuid);
     if (!existing) return;
     const nowIso = new Date(nowFn()).toISOString();
@@ -204,20 +385,109 @@ export function createSyncEngine({
       syncState: SYNC_STATES.PENDING_SYNC,
       updatedAt: nowIso
     });
-    await db.enqueueOperation({
-      clientOperationId: generateUuid(),
-      entityType: "NOTE",
-      operation: "DELETE",
-      recordUuid: noteUuid,
-      baseVersion: existing.version ?? 0,
-      syncState: SYNC_STATES.PENDING_SYNC,
+
+    const existingPendingOp = await findReconcilableOp(noteUuid);
+    if (existingPendingOp && existingPendingOp.operation === "CREATE") {
+      await db.removeQueueItem(existingPendingOp.clientOperationId);
+    } else if (existingPendingOp && existingPendingOp.operation === "UPDATE") {
+      await db.enqueueOperation({
+        ...existingPendingOp,
+        operation: "DELETE",
+        note: null,
+        syncState: SYNC_STATES.PENDING_SYNC,
+        retryCount: 0,
+        nextRetryAt: 0,
+        lastError: null
+      });
+    } else {
+      await db.enqueueOperation({
+        clientOperationId: generateUuid(),
+        entityType: "NOTE",
+        operation: "DELETE",
+        recordUuid: noteUuid,
+        baseVersion: existing.version ?? 0,
+        syncState: SYNC_STATES.PENDING_SYNC,
+        retryCount: 0,
+        nextRetryAt: 0,
+        createdAt: nowIso
+      });
+    }
+
+    if (isOnlineFn()) {
+      if (backgroundSync) {
+        void triggerBackgroundSync({ forceRetry: true });
+      } else {
+        await flushSyncQueue();
+      }
+    }
+  }
+
+  async function enqueueAction(action, { backgroundSync = true } = {}) {
+    const now = nowFn();
+    const record = {
+      actionId: action.actionId || generateUuid(),
+      dedupeKey: action.dedupeKey || null,
       retryCount: 0,
       nextRetryAt: 0,
-      createdAt: nowIso
-    });
-    if (isOnlineFn()) {
-      await flushSyncQueue();
+      createdAt: new Date(now).toISOString(),
+      ...action
+    };
+
+    if (record.dedupeKey) {
+      const existing = await db.getPendingActions();
+      for (const item of existing) {
+        if (item.dedupeKey === record.dedupeKey) {
+          await db.removePendingAction(item.actionId);
+        }
+      }
     }
+
+    await db.enqueuePendingAction(record);
+    if (backgroundSync && isOnlineFn()) {
+      void triggerBackgroundSync({ forceRetry: true });
+    }
+    return record;
+  }
+
+  async function flushPendingActions({ forceRetry = false } = {}) {
+    if (!isOnlineFn() || typeof db.getPendingActions !== "function") {
+      return { synced: 0, failed: 0 };
+    }
+    const now = nowFn();
+    const actions = await db.getPendingActions();
+    let synced = 0;
+    let failed = 0;
+
+    for (const action of actions) {
+      if (!forceRetry && (action.nextRetryAt || 0) > now) {
+        continue;
+      }
+      try {
+        await actionRunnerFn(action);
+        await db.removePendingAction(action.actionId);
+        synced++;
+      } catch (err) {
+        // Drop permanent 4xx validation/not-found errors after logging? No, drop 404 on delete, keep network errors
+        if (err && err.status === 404 && (action.actionType === "GOAL_DELETE" || action.actionType === "HABIT_DELETE")) {
+          await db.removePendingAction(action.actionId);
+          synced++;
+          continue;
+        }
+        if (err && err.status >= 400 && err.status < 500 && err.status !== 401 && err.status !== 429) {
+          await db.removePendingAction(action.actionId);
+          continue;
+        }
+        failed++;
+        const nextRetryCount = (action.retryCount || 0) + 1;
+        await db.enqueuePendingAction({
+          ...action,
+          retryCount: nextRetryCount,
+          nextRetryAt: now + computeBackoffMs(nextRetryCount),
+          lastError: err?.message || "Sync failed"
+        });
+      }
+    }
+    return { synced, failed };
   }
 
   async function flushSyncQueue({ forceRetry = false } = {}) {
@@ -386,21 +656,27 @@ export function createSyncEngine({
 
   async function getSyncSummary() {
     const queue = await db.getQueueItems();
+    const actions = typeof db.getPendingActions === "function" ? await db.getPendingActions() : [];
     return {
-      totalQueued: queue.length,
-      pendingCount: queue.filter((q) => q.syncState === SYNC_STATES.PENDING_SYNC).length,
+      totalQueued: queue.length + actions.length,
+      pendingCount: queue.filter((q) => q.syncState === SYNC_STATES.PENDING_SYNC).length + actions.length,
       failedCount: queue.filter((q) => q.syncState === SYNC_STATES.SYNC_FAILED).length,
       conflictCount: queue.filter((q) => q.syncState === SYNC_STATES.CONFLICT).length,
       conflicts: queue.filter((q) => q.syncState === SYNC_STATES.CONFLICT),
-      items: queue
+      items: queue,
+      pendingActions: actions
     };
   }
 
   return {
+    subscribe,
+    triggerBackgroundSync,
     saveActivityOfflineFirst,
     deleteActivityOfflineFirst,
     saveNoteOfflineFirst,
     deleteNoteOfflineFirst,
+    enqueueAction,
+    flushPendingActions,
     flushSyncQueue,
     pullServerChanges,
     resolveConflictUseServer,

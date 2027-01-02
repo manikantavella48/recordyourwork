@@ -7,8 +7,8 @@ import {
   registerDevice,
   sendTestNotification
 } from "../services/notifications-api.js";
+import { localDb } from "../storage/local-db.js";
 import { initAppShell } from "./navigation.js";
-import { getSkeletonHtml } from "./router.js";
 import { escapeHtml } from "./validation.js";
 
 export async function initNotificationsPage() {
@@ -21,8 +21,11 @@ export async function initNotificationsPage() {
   const listEl = document.getElementById("notificationsList");
   const devicesEl = document.getElementById("devicesList");
   const alertEl = document.getElementById("notifAlert");
+  const notifCacheKey = `notifications:${user.userId}`;
+  const devicesCacheKey = `devices:${user.userId}`;
 
   async function registerCurrentBrowserDevice() {
+    if (!navigator.onLine) return;
     let deviceId = window.localStorage?.getItem("ryw_device_id");
     if (!deviceId) {
       deviceId = crypto?.randomUUID ? crypto.randomUUID() : `web-${Date.now()}`;
@@ -32,13 +35,8 @@ export async function initNotificationsPage() {
     await registerDevice({ platform, deviceIdentifier: deviceId }).catch(() => null);
   }
 
-  async function load() {
-    alertEl.classList.add("hidden");
-    if (listEl && listEl.children.length === 0) {
-      listEl.innerHTML = getSkeletonHtml("cards");
-    }
-    try {
-      const summary = await fetchNotifications(0, 30);
+  function paintSummary(summary, devices) {
+    if (summary) {
       const items = summary.history?.content || [];
       document.getElementById("notifConfigInfo").textContent =
         `Hourly reminders: ${summary.notificationEnabled ? "Enabled" : "Disabled"} · Timezone: ${summary.timezone} · Unread: ${summary.unreadCount}`;
@@ -89,22 +87,50 @@ export async function initNotificationsPage() {
           });
         });
       }
-
-      const devices = await listDevices();
-      devicesEl.innerHTML = devices.length
-        ? devices
-            .map(
-              (d) =>
-                `<div style="font-size:0.85rem;padding:6px 0;border-bottom:1px solid var(--color-border);">
-                  <strong>${escapeHtml(d.platform)}</strong> · ${escapeHtml(d.deviceIdentifier)} · Last seen: ${escapeHtml(new Date(d.lastSeenAt).toLocaleString())}
-                </div>`
-            )
-            .join("")
-        : `<p style="color:var(--color-muted);margin:0;">No registered devices.</p>`;
-    } catch (err) {
-      alertEl.textContent = err.message;
-      alertEl.className = "alert alert-error";
+    } else {
+      document.getElementById("notifConfigInfo").textContent =
+        `Hourly reminders: ${user.notificationEnabled !== false ? "Enabled" : "Disabled"} · Timezone: ${user.timezone || "Asia/Kolkata"}`;
+      listEl.innerHTML = `<p style="color:var(--color-muted);margin:0;">Waiting for cloud connection to load reminder history.</p>`;
     }
+
+    if (devices && devices.length > 0) {
+      devicesEl.innerHTML = devices
+        .map(
+          (d) =>
+            `<div style="font-size:0.85rem;padding:6px 0;border-bottom:1px solid var(--color-border);">
+              <strong>${escapeHtml(d.platform)}</strong> · ${escapeHtml(d.deviceIdentifier)} · Last seen: ${escapeHtml(new Date(d.lastSeenAt).toLocaleString())}
+            </div>`
+        )
+        .join("");
+    } else {
+      devicesEl.innerHTML = `<p style="color:var(--color-muted);margin:0;">No registered devices cached yet.</p>`;
+    }
+  }
+
+  async function load() {
+    alertEl.classList.add("hidden");
+    const [cachedSummary, cachedDevices] = await Promise.all([
+      localDb.getCache(notifCacheKey),
+      localDb.getCache(devicesCacheKey)
+    ]);
+    paintSummary(cachedSummary, cachedDevices);
+
+    if (!navigator.onLine) {
+      return;
+    }
+
+    void (async () => {
+      try {
+        const [summary, devices] = await Promise.all([fetchNotifications(0, 30), listDevices()]);
+        await Promise.all([
+          localDb.setCache(notifCacheKey, summary),
+          localDb.setCache(devicesCacheKey, devices)
+        ]);
+        paintSummary(summary, devices);
+      } catch {
+        // Keep cached view silently
+      }
+    })();
   }
 
   if (permBtn) {
@@ -122,22 +148,42 @@ export async function initNotificationsPage() {
 
   if (testBtn) {
     testBtn.addEventListener("click", async () => {
-      const created = await sendTestNotification();
-      if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-        new Notification(created.title, { body: created.message });
+      if (!navigator.onLine) {
+        alertEl.textContent = "Test reminders require an active cloud connection.";
+        alertEl.className = "alert alert-warning";
+        return;
       }
-      await load();
+      try {
+        const created = await sendTestNotification();
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+          new Notification(created.title, { body: created.message });
+        }
+        await load();
+      } catch (err) {
+        alertEl.textContent = err.message;
+        alertEl.className = "alert alert-error";
+      }
     });
   }
 
   if (evalBtn) {
     evalBtn.addEventListener("click", async () => {
-      await evaluateHourlyNotifications();
-      await load();
+      if (!navigator.onLine) {
+        alertEl.textContent = "Hourly evaluation requires an active cloud connection.";
+        alertEl.className = "alert alert-warning";
+        return;
+      }
+      try {
+        await evaluateHourlyNotifications();
+        await load();
+      } catch (err) {
+        alertEl.textContent = err.message;
+        alertEl.className = "alert alert-error";
+      }
     });
   }
 
-  await registerCurrentBrowserDevice();
+  void registerCurrentBrowserDevice();
   await load();
 }
 

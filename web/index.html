@@ -22,10 +22,11 @@
     </div>
   </main>
   <script type="module">
-    import { ensureAuthenticated } from "/services/api.js";
+    import { ensureAuthenticated, registerServiceWorker } from "/services/api.js";
+    registerServiceWorker();
     const user = await ensureAuthenticated({ redirectTo: "/pages/login.html" });
     if (user) {
-      window.location.href = "/pages/dashboard.html";
+      window.location.replace("/pages/dashboard.html");
     }
   </script>
 </body>
